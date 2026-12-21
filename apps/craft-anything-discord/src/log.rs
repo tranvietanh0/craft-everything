@@ -1,7 +1,7 @@
 //! One event → one line for the batched "Log" thread. The board shows the summary; this keeps the detail.
 
 use crate::events::Event;
-use craft_anything_i18n::trf;
+use craft_anything_i18n::{tr, trf};
 
 /// `None` for events that stay off the Log thread (the board or a stored turn already shows them).
 pub fn log_line(event: &Event) -> Option<String> {
@@ -37,10 +37,15 @@ pub fn notice(event: &Event) -> Option<String> {
     use craft_anything_ai::cli_agents::herdr::{WAITING_STATUS, trust};
     match event {
         Event::Error { message, .. } => trust::asked_folder(message).map(|folder| {
-            format!("🔐 Claude Code is asking to trust `{folder}`. Press **Trust this folder and continue** in the desktop app, and the build carries on.")
+            // The button is named as the desktop app shows it, in whichever language that is.
+            let button = tr("Trust this folder and continue");
+            trf(
+                "🔐 Claude Code is asking to trust `{folder}`. Press **{button}** in the desktop app, and the build carries on.",
+                &[("folder", folder), ("button", &button)],
+            )
         }),
         Event::Status { text } if text.starts_with(WAITING_STATUS) => {
-            Some(format!("⏸ {text}\nAnswer it in the desktop app or in that herdr pane; the build waits until then."))
+            Some(trf("⏸ {text}\nAnswer it in the desktop app or in that herdr pane; the build waits until then.", &[("text", text)]))
         }
         _ => None,
     }
