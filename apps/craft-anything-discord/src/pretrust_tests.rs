@@ -1,5 +1,6 @@
 use super::*;
-use serde_json::json;
+use craft_anything_ai::cli_agents::herdr::trust::{TRUST_KEY, trust_key};
+use serde_json::{Value, json};
 use std::fs;
 
 /// `PORTS_ROOT` with one port the bot made (`<root>/app/bot.json`).
@@ -21,10 +22,8 @@ fn config_with(value: &Value) -> (tempfile::TempDir, PathBuf) {
 fn sample() -> Value {
     json!({
         "numStartups": 42,
-        "oauthAccount": {"emailAddress": "someone@example.com", "nested": [1, 2.5, null, "x"]},
         "projects": {
-            "C:/Projects/other": {"allowedTools": ["Bash"], "hasTrustDialogAccepted": false, "lastCost": 0.25},
-            "C:/Projects/ports/app/project": {"allowedTools": [], "lastSessionId": "abc", "hasTrustDialogAccepted": false}
+            "C:/Projects/other": {"allowedTools": ["Bash"], "hasTrustDialogAccepted": false, "lastCost": 0.25}
         },
         "theme": "dark"
     })
@@ -91,64 +90,6 @@ fn a_link_out_of_ports_root_is_refused() {
 }
 
 #[test]
-fn only_that_folders_trust_changes_and_every_other_value_stays() {
-    let (_dir, path) = config_with(&sample());
-    assert_eq!(grant(&path, "C:/Projects/ports/app/project"), Ok(Granted::Added));
-    let after: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    let mut expected = sample();
-    expected["projects"]["C:/Projects/ports/app/project"]["hasTrustDialogAccepted"] = json!(true);
-    assert_eq!(after, expected);
-    assert!(fs::read(&path).unwrap().ends_with(b"}\n"), "the final newline is kept");
-}
-
-#[test]
-fn a_folder_with_no_entry_gets_one_with_only_the_trust_key() {
-    let (_dir, path) = config_with(&json!({"theme": "dark"}));
-    assert_eq!(grant(&path, "C:/Projects/ports/new/project"), Ok(Granted::Added));
-    let after: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    assert_eq!(after, json!({"theme": "dark", "projects": {"C:/Projects/ports/new/project": {"hasTrustDialogAccepted": true}}}));
-}
-
-#[test]
-fn an_already_trusted_folder_leaves_the_file_unwritten() {
-    let mut value = sample();
-    value["projects"]["C:/Projects/ports/app/project"]["hasTrustDialogAccepted"] = json!(true);
-    let (_dir, path) = config_with(&value);
-    let before = fs::read(&path).unwrap();
-    assert_eq!(grant(&path, "C:/Projects/ports/app/project"), Ok(Granted::AlreadyTrusted));
-    assert_eq!(fs::read(&path).unwrap(), before);
-}
-
-#[test]
-fn an_unparseable_or_oddly_shaped_config_is_refused_and_left_alone() {
-    for (text, unparseable) in [("{\"projects\": {", true), ("[1, 2]", false), ("{\"projects\": 3}", false)] {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join(".claude.json");
-        fs::write(&path, text).unwrap();
-        let err = grant(&path, "C:/x").unwrap_err();
-        let expected = if unparseable { matches!(err, TrustError::ConfigUnparseable { .. }) } else { matches!(err, TrustError::ConfigShape { .. }) };
-        assert!(expected, "{text}: {err:?}");
-        assert_eq!(fs::read_to_string(&path).unwrap(), text, "{text}");
-    }
-}
-
-#[test]
-fn a_missing_config_is_never_created() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join(".claude.json");
-    assert!(matches!(grant(&path, "C:/x"), Err(TrustError::ConfigMissing(_))));
-    assert!(!path.exists());
-}
-
-#[test]
-fn the_write_leaves_no_temporary_file_behind() {
-    let (dir, path) = config_with(&sample());
-    assert_eq!(grant(&path, "C:/Projects/ports/app/project"), Ok(Granted::Added));
-    let names: Vec<String> = fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
-    assert_eq!(names, vec![".claude.json".to_owned()]);
-}
-
-#[test]
 fn with_the_flag_off_or_another_backend_nothing_is_touched() {
     let (root, port) = ports();
     let (_dir, path) = config_with(&sample());
@@ -167,18 +108,10 @@ fn with_the_flag_on_the_ports_project_folder_is_trusted() {
     let (_dir, path) = config_with(&sample());
     let done = maybe_pretrust(true, Some(" claude code (herdr) "), root.path(), &port, Some(&path), &Host::Native).expect("trusted");
     let (key, granted) = done.expect("the flag is on");
-    assert_eq!(granted, Granted::Added);
+    assert_eq!(granted, trust::Granted::Added);
     assert_eq!(key, trust_key(&Host::Native, &fs::canonicalize(&port).unwrap().join("project")));
     let after: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     assert_eq!(after["projects"][key.as_str()][TRUST_KEY], json!(true));
-}
-
-#[test]
-fn the_key_is_the_folder_as_windows_claude_code_writes_it() {
-    let wsl = Host::Wsl { distro: "Ubuntu-24.04".to_owned() };
-    assert_eq!(trust_key(&wsl, Path::new("/mnt/c/Projects/ports/app/project")), "C:/Projects/ports/app/project");
-    assert_eq!(trust_key(&wsl, Path::new("/home/me/ports/app/project")), "//wsl.localhost/Ubuntu-24.04/home/me/ports/app/project");
-    assert_eq!(config_path(Some(Path::new("C:\\Users\\me\\.claude.json")), &wsl), Ok(PathBuf::from("/mnt/c/Users/me/.claude.json")));
 }
 
 #[test]

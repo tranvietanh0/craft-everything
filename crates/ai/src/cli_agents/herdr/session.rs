@@ -145,9 +145,9 @@ pub(super) fn refuse_trust(h: &dyn HerdrCall, name: &str, cwd: &str, label: &str
 
 /// What the person is told when Claude Code asks to trust the project folder.
 fn trust_error(cwd: &str, label: &str) -> ToolError {
-    ToolError::new(ErrorCode::BadSettings, format!("Claude Code is asking to trust {cwd} in herdr (workspace \"{label}\")."))
+    ToolError::new(ErrorCode::BadSettings, format!("{}{cwd}{}\"{label}\").", super::trust::ASKS_PREFIX, super::trust::ASKS_SUFFIX))
         .with_remediation(format!(
-            "Craft Anything doesn't answer that for you. In that herdr workspace (or any terminal) run `claude` in {cwd}, choose \"Yes, I trust this folder\", type /exit, then try again. Trusting a folder above it covers it too, unless it is a git repository of its own."
+            "Press \"Trust this folder and continue\" in the desktop app, or in that herdr workspace (or any terminal) run `claude` in {cwd}, choose \"Yes, I trust this folder\", type /exit, then try again. Trusting a folder above it covers it too, unless it is a git repository of its own."
         ))
 }
 

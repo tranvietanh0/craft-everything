@@ -559,6 +559,7 @@ pub fn tools() -> Vec<craft_anything_engine::ToolSpec> {
     v.extend(model_tools::specs());
     v.extend(model_options::specs());
     v.extend(preset_tools::specs());
+    v.extend(cli_agents::herdr::trust::specs());
     v
 }
 

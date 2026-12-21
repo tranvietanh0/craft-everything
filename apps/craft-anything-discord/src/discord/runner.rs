@@ -14,13 +14,14 @@ use super::screens;
 use super::sync::SyncJob;
 use chrono::Utc;
 use craft_anything_ai::cli_agents::herdr::paths::Host;
+use craft_anything_ai::cli_agents::herdr::trust::Granted;
 use craft_anything_discord::board::Board;
 use craft_anything_discord::coalesce::{Coalescer, EDIT_INTERVAL, MESSAGE_LIMIT, pack_lines};
 use craft_anything_discord::cost::Usage;
 use craft_anything_discord::events::{Event, Line, parse_line};
 use craft_anything_discord::jobs::{JobKind, JobStatus};
-use craft_anything_discord::log::log_line;
-use craft_anything_discord::pretrust::{self, Granted};
+use craft_anything_discord::log::{log_line, notice};
+use craft_anything_discord::pretrust;
 use craft_anything_discord::run::{self, ChildEnd, Finished, How, Verdict};
 use craft_anything_discord::text::clip;
 use craft_anything_evidence::ToolError;
@@ -60,6 +61,8 @@ pub async fn run_queue(http: Arc<Http>, bot: Arc<Bot>, first: Job) {
 /// tester's verdict shows on the board too.
 struct Progress {
     finished: Option<Finished>,
+    /// The last notice posted to the channel, so one wait is told once.
+    noticed: Option<String>,
     pending: Vec<String>,
     board_gate: Coalescer,
     log_gate: Coalescer,
@@ -70,6 +73,7 @@ impl Progress {
     fn new() -> Self {
         Progress {
             finished: None,
+            noticed: None,
             pending: Vec::new(),
             board_gate: Coalescer::new(EDIT_INTERVAL),
             log_gate: Coalescer::new(EDIT_INTERVAL),
@@ -90,6 +94,10 @@ impl Progress {
         if let Some(line) = log_line(event) {
             self.pending.push(line);
             self.log_gate.mark();
+        }
+        if let Some(text) = notice(event).filter(|n| self.noticed.as_ref() != Some(n)) {
+            post_notice(http, &job.port, &text).await;
+            self.noticed = Some(text);
         }
         if let Event::Finished { ok, paused, message } = event {
             self.finished = Some(Finished { ok: *ok, paused: *paused, message: message.clone() });
@@ -277,6 +285,14 @@ fn child_end(result: &Result<Output, ToolError>) -> ChildEnd {
     match result {
         Ok(out) => ChildEnd { success: out.success, code: out.code, stderr: out.stderr_end_text() },
         Err(e) => ChildEnd { success: false, code: None, stderr: e.message.clone() },
+    }
+}
+
+/// Posts a notice that the run needs the person in the port's channel (not its Log thread), so
+/// the channel shows it as new.
+pub(super) async fn post_notice(http: &Http, port: &Port, text: &str) {
+    if let Err(e) = port.channel.send_message(http, CreateMessage::new().content(clip(text, MESSAGE_LIMIT))).await {
+        log::warn!("couldn't post a notice in {}: {e}", port.channel);
     }
 }
 

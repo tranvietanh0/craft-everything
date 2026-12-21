@@ -1344,6 +1344,9 @@ fn feed(app: &mut CraftApp, ui: &mut Ui, ws: &Workspace, waiting: &[Note]) {
     }
 }
 
+/// The tool that answers Claude Code's trust dialog for a project's folder.
+pub const TRUST_TOOL: &str = "project_folder_trust";
+
 /// How much of a command or a path fits on the status line; the details have the rest.
 const NOW_LENGTH: usize = 90;
 
@@ -1482,6 +1485,19 @@ fn draw_items(
                         if last && !app.running() && !can_continue(app, ws) {
                             ui.add_space(theme::space::SM);
                             ui.horizontal(|ui| {
+                                // Claude Code stopped at its "Do you trust this folder?" dialog: one
+                                // click answers it for this project's folder and carries on.
+                                if let Some(folder) = craft_anything_ai::cli_agents::herdr::trust::asked_folder(message)
+                                    && widgets::primary_icon(ui, Some("shield-check"), "Trust this folder and continue", true)
+                                        .on_hover_text(folder)
+                                        .clicked()
+                                {
+                                    app.act(
+                                        TRUST_TOOL,
+                                        serde_json::json!({"project": ws.root, "folder": folder}),
+                                        tr("Trust the project folder for Claude Code"),
+                                    );
+                                }
                                 if widgets::primary_icon(ui, Some("refresh-cw"), "Try again", true).clicked() {
                                     *retry = true;
                                 }

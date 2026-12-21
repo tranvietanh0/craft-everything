@@ -21,7 +21,7 @@ use craft_anything_discord::cost::Usage;
 use craft_anything_discord::events::Event;
 use craft_anything_discord::first_look;
 use craft_anything_discord::jobs::{JobKind, JobStatus};
-use craft_anything_discord::log::log_line;
+use craft_anything_discord::log::{log_line, notice};
 use craft_anything_discord::mirror::{self, Admit, Mirror, Mirrors, Poll, Registration, Seen};
 use craft_anything_discord::run::Target;
 use craft_anything_discord::screens::UPLOAD_LIMIT;
@@ -211,6 +211,9 @@ async fn show(http: &Http, bot: &Bot, port: &Port, found: &Poll) {
     let mut lines: Vec<String> = found.problems.iter().map(|p| format!("⚠️ Couldn't read {p}")).collect();
     for event in &found.events {
         lines.extend(log_line(event));
+        if let Some(text) = notice(event) {
+            runner::post_notice(http, port, &text).await;
+        }
         let job = port.live.lock().await.state.last_job().map_or(0, |j| j.id);
         runner::fold(http, bot, port, job, event).await;
         if let Event::Finished { ok, paused, .. } = event {
