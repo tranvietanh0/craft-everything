@@ -14,6 +14,8 @@ workspace = true
 craft-anything-ai = { workspace = true }
 craft-anything-engine = { workspace = true }
 craft-anything-evidence = { workspace = true }
+# The bot's messages in `BOT_LANGUAGE`, from the desktop app's catalogs (English is the key).
+craft-anything-i18n = { workspace = true }
 craft-anything-platform = { workspace = true }
 # The daily summary's local time, and job and activity times in bot.json (already in the tree
 # through serenity).

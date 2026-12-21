@@ -7,6 +7,7 @@
 use crate::mirror::{STUDY_NOTES, Seen};
 use craft_anything_engine::workspace::Manifest;
 use craft_anything_engine::workspace::features::Feature;
+use craft_anything_i18n::{tr, trf};
 use std::path::{Path, PathBuf};
 
 /// Most items listed per section.
@@ -27,7 +28,7 @@ pub fn due(seen: &Seen) -> bool {
 fn kind_label(m: &Manifest) -> String {
     use craft_anything_engine::workspace::TargetRef;
     match &m.target {
-        TargetRef::Website { url } => format!("Website · {url}"),
+        TargetRef::Website { url } => format!("{} · {url}", tr("Website")),
         TargetRef::Local { path } => {
             let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
             let kind = match ext.as_str() {
@@ -37,9 +38,9 @@ fn kind_label(m: &Manifest) -> String {
                 "" => "Folder or program",
                 _ => "Local file",
             };
-            format!("{kind} · {}", m.target.label())
+            format!("{} · {}", tr(kind), m.target.label())
         }
-        TargetRef::None => "From the request only".to_owned(),
+        TargetRef::None => tr("From the request only"),
     }
 }
 
@@ -93,34 +94,39 @@ fn bullets(items: &[String]) -> String {
 
 /// The first look's text (plain markdown; the caller clips it to Discord's limit).
 pub fn text(folder: &Path, m: &Manifest, features: &[Feature]) -> String {
-    let stack = if m.stack.trim().is_empty() { "not chosen yet".to_owned() } else { m.stack.clone() };
-    let mut out = format!("🔎 **First look: {}** (from app)\n**Target:** {}\n**Stack:** {stack}", m.name, kind_label(m));
+    let stack = if m.stack.trim().is_empty() { tr("not chosen yet") } else { m.stack.clone() };
+    let mut out = format!(
+        "🔎 {}\n{}\n{}",
+        trf("**First look: {name}** (from app)", &[("name", &m.name)]),
+        trf("**Target:** {target}", &[("target", &kind_label(m))]),
+        trf("**Stack:** {stack}", &[("stack", &stack)]),
+    );
     if let Some(builder) = &m.builder {
-        out.push_str(&format!("\n**Builder:** {builder}"));
+        out.push_str(&format!("\n{}", trf("**Builder:** {builder}", &[("builder", builder)])));
     }
     if !m.request.trim().is_empty() {
-        out.push_str(&format!("\n**Request:** {}", m.request.trim()));
+        out.push_str(&format!("\n{}", trf("**Request:** {request}", &[("request", m.request.trim())])));
     }
     let (count, names) = screens(folder);
     if count > 0 {
-        out.push_str(&format!("\n\n**Original screens ({count})**\n{}", bullets(&names)));
+        out.push_str(&format!("\n\n{}\n{}", trf("**Original screens ({count})**", &[("count", &count.to_string())]), bullets(&names)));
         if count > names.len() {
-            out.push_str(&format!("\n… and {} more", count - names.len()));
+            out.push_str(&format!("\n{}", trf("… and {count} more", &[("count", &(count - names.len()).to_string())])));
         }
     } else if is_android(m) {
-        out.push_str(&format!("\n\n**Original screens:** {NO_ANDROID_SCREENS}"));
+        out.push_str(&format!("\n\n{}", trf("**Original screens:** {why}", &[("why", &tr(NO_ANDROID_SCREENS))])));
     } else {
-        out.push_str("\n\n**Original screens:** none (no pictures in capture/ or reference/).");
+        out.push_str(&format!("\n\n{}", tr("**Original screens:** none (no pictures in capture/ or reference/).")));
     }
     let sections = study_sections(folder);
     if !sections.is_empty() {
-        out.push_str(&format!("\n\n**What the study covered**\n{}", bullets(&sections)));
+        out.push_str(&format!("\n\n**{}**\n{}", tr("What the study covered"), bullets(&sections)));
     }
-    let listed: Vec<String> = features.iter().take(MOST).map(|f| format!("{} ({})", f.name, f.state.id().replace('_', " "))).collect();
+    let listed: Vec<String> = features.iter().take(MOST).map(|f| format!("{} ({})", f.name, tr(&f.state.id().replace('_', " ")))).collect();
     if listed.is_empty() {
-        out.push_str("\n\n**Features:** none reported yet; they show on the board, with a tester card each, as the builder reports them.");
+        out.push_str(&format!("\n\n{}", tr("**Features:** none reported yet; they show on the board, with a tester card each, as the builder reports them.")));
     } else {
-        out.push_str(&format!("\n\n**Features and flows ({})**\n{}", features.len(), bullets(&listed)));
+        out.push_str(&format!("\n\n{}\n{}", trf("**Features and flows ({count})**", &[("count", &features.len().to_string())]), bullets(&listed)));
     }
     out
 }

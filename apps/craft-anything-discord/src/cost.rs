@@ -2,6 +2,7 @@
 //! job keeps its own [`Usage`] and a port's or a day's total is the sum of the parts. herdr prices
 //! its turns at list prices, an estimate: an estimated total is shown as `~$`.
 
+use craft_anything_i18n::{tr, trf};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -55,19 +56,22 @@ impl Usage {
         match self.cost_usd {
             Some(c) if self.cost_is_estimate => format!("~${c:.4}"),
             Some(c) => format!("${c:.4}"),
-            None => "no cost reported".to_owned(),
+            None => tr("no cost reported"),
         }
     }
 
     /// Tokens, turns and cost in one line.
     pub fn describe(&self) -> String {
         if self.turns == 0 {
-            return "no agent turns yet".to_owned();
+            return tr("no agent turns yet");
         }
-        let tokens =
-            if self.tokens_known { format!("{} tokens", self.input_tokens.saturating_add(self.output_tokens)) } else { "token count unknown".to_owned() };
+        let tokens = if self.tokens_known {
+            trf("{count} tokens", &[("count", &self.input_tokens.saturating_add(self.output_tokens).to_string())])
+        } else {
+            tr("token count unknown")
+        };
         let cost = if self.cost_usd.is_some() { format!(" · {}", self.cost_text()) } else { String::new() };
-        format!("{tokens} over {} turns{cost}", self.turns)
+        format!("{}{cost}", trf("{tokens} over {turns} turns", &[("tokens", &tokens), ("turns", &self.turns.to_string())]))
     }
 }
 

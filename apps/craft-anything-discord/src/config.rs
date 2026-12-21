@@ -99,6 +99,9 @@ pub struct Config {
     pub mirror_register_dir: Option<PathBuf>,
     /// `MIRROR_POLL_SECS`: how often the register folder and each mirrored project are looked at.
     pub mirror_poll: std::time::Duration,
+    /// `BOT_LANGUAGE`: the language the bot posts in, a code from the desktop app's language list
+    /// (`vi`, `de`, …), as given. `None`: English. See [`Config::apply_language`].
+    pub language: Option<String>,
 }
 
 /// Where the env file is: the `CRAFT_DISCORD_ENV` override, else `<home>/.config/craft-discord/.env`.
@@ -166,9 +169,31 @@ impl Config {
             mirror_apps: flag(map, "MIRROR_APP_PROJECTS")?,
             mirror_register_dir: optional(map, "MIRROR_REGISTER_DIR").map(PathBuf::from),
             mirror_poll: mirror_poll(map)?,
+            language: optional(map, "BOT_LANGUAGE").map(str::to_owned),
         })
     }
+
+    /// Switches the bot's messages to `BOT_LANGUAGE` (English when it is not set) and returns the
+    /// language they are in. A code with no catalog is English, and `Err` names it so the caller
+    /// can say so; a message a catalog lacks is English too.
+    pub fn apply_language(&self) -> Result<&'static str, String> {
+        let Some(asked) = self.language.as_deref() else {
+            craft_anything_i18n::set_language("en");
+            return Ok("en");
+        };
+        let found = craft_anything_i18n::language_from_tag(asked);
+        craft_anything_i18n::set_language(found.unwrap_or("en"));
+        if let Some((_, own)) = BOT_CATALOGS.iter().find(|(code, _)| Some(*code) == found) {
+            craft_anything_i18n::add_entries(own);
+        }
+        found.ok_or_else(|| format!("BOT_LANGUAGE={asked} has no catalog; the bot posts in English"))
+    }
 }
+
+/// The bot's own messages, per language, on top of the app's shared catalog. They live with the
+/// bot rather than in crates/i18n, whose catalogs must all carry the same keys; a language without
+/// a file here posts the bot's own messages in English.
+pub const BOT_CATALOGS: &[(&str, &str)] = &[("vi", include_str!("../i18n/vi.tsv"))];
 
 fn required<'a>(map: &'a BTreeMap<String, String>, key: &'static str) -> Result<&'a str, ConfigError> {
     map.get(key).map(|v| v.trim()).filter(|v| !v.is_empty()).ok_or(ConfigError::Missing { key })
@@ -427,6 +452,39 @@ MIRROR_POLL_SECS={bad}",
         for bad in ["bad owner!", "-leading", "trailing-", too_long.as_str()] {
             let text = format!("{}\nGITHUB_OWNER={bad}", full_env());
             assert!(matches!(load(&text), Err(ConfigError::Invalid { key: "GITHUB_OWNER", .. })), "{bad}");
+        }
+    }
+
+    /// One test for the language, since it switches a process-wide catalog.
+    #[test]
+    fn bot_language_vi_posts_in_vietnamese_and_an_unknown_one_in_english() {
+        let vi = load(&format!("{}\nBOT_LANGUAGE=vi", full_env())).unwrap();
+        assert_eq!(vi.apply_language(), Ok("vi"));
+        assert_ne!(craft_anything_i18n::tr("Nothing is running or waiting for this port."), "Nothing is running or waiting for this port.");
+        let unknown = load(&format!("{}\nBOT_LANGUAGE=xx", full_env())).unwrap();
+        assert!(unknown.apply_language().is_err());
+        assert_eq!(craft_anything_i18n::tr("Nothing is running or waiting for this port."), "Nothing is running or waiting for this port.");
+        assert_eq!(load(&full_env()).unwrap().apply_language(), Ok("en"));
+    }
+
+    /// Each bot catalog line is `key<TAB>translation`, keeps its key's `{placeholders}` (or `trf`
+    /// leaves them unfilled) and has no duplicate key.
+    #[test]
+    fn bot_catalogs_are_valid_and_keep_placeholders() {
+        let holes = |s: &str| {
+            let mut v: Vec<String> = s.split('{').skip(1).filter_map(|p| p.split_once('}')).map(|(h, _)| h.to_owned()).collect();
+            v.sort();
+            v
+        };
+        for (code, source) in BOT_CATALOGS {
+            let mut seen = std::collections::BTreeSet::new();
+            for line in source.lines().filter(|l| !l.trim().is_empty() && !l.starts_with('#')) {
+                let (key, value) = line.split_once('\t').unwrap_or_else(|| panic!("{code}: no tab in {line}"));
+                assert!(!value.trim().is_empty() && !value.contains('\t'), "{code}: {key}");
+                assert!(seen.insert(key), "{code}: duplicate {key}");
+                assert_eq!(holes(key), holes(value), "{code}: {key}");
+            }
+            assert!(seen.len() > 20, "{code}: catalog barely parsed");
         }
     }
 }

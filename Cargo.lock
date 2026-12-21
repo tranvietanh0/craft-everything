@@ -1450,6 +1450,7 @@ dependencies = [
  "craft-anything-ai",
  "craft-anything-engine",
  "craft-anything-evidence",
+ "craft-anything-i18n",
  "craft-anything-platform",
  "log",
  "serde",
@@ -1573,6 +1574,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "craft-anything-i18n"
+version = "0.6.1"
+dependencies = [
+ "craft-anything-platform",
+ "sys-locale",
+ "tempfile",
+]
+
+[[package]]
 name = "craft-anything-js"
 version = "0.6.1"
 dependencies = [
@@ -1670,6 +1680,7 @@ dependencies = [
  "craft-anything-ai",
  "craft-anything-engine",
  "craft-anything-engines",
+ "craft-anything-i18n",
  "craft-anything-platform",
  "craft-anything-setup",
  "craft-anything-testkit",

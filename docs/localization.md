@@ -15,7 +15,7 @@ matching accepts underscores, case differences and Unix encoding suffixes.
 ## German
 
 **Deutsch** (`de`) uses the informal "du". `de`, `de-DE`, `de-AT` and `de-CH` select it, as does the
-system language when it is German. `crates/ui-egui/src/i18n/de/` has the same keys as the Chinese
+system language when it is German. `crates/i18n/catalogs/de/` has the same keys as the Chinese
 catalogs (a unit test compares them), written from the English source strings, not from the Chinese.
 It was drafted with an AI and not yet reviewed by a native speaker; corrections are welcome.
 Product and technology names, tool ids and shortcuts keep their spelling. The kind detection that reads
@@ -25,7 +25,7 @@ so a translated suggestion keeps its project kind.
 ## Estonian
 
 **Eesti** (`et`) is selected by `et` and `et-EE`, and by the system language when it is Estonian.
-`crates/ui-egui/src/i18n/et/` has the same keys as the other catalogs, written from the English
+`crates/i18n/catalogs/et/` has the same keys as the other catalogs, written from the English
 source. It was drafted with an AI from the English source, so corrections from native speakers are
 welcome. Product and technology names, tool ids and shortcuts keep their spelling. The glossary:
 *Puhas ruum* (Clean room), *Sügav* (Deep), *Uuri / Ehita / Kontrolli / Valmis* (Study / Build / Check /
@@ -41,13 +41,13 @@ source or topic, not the thing to build, so *Tee sellest mängust veebileht* is 
 ## Georgian
 
 **ქართული** (`ka`) is selected by `ka` and `ka-GE`, and by the system language when it is Georgian.
-`crates/ui-egui/src/i18n/ka/` has the same keys as the other catalogs. Written with Claude Code from the
+`crates/i18n/catalogs/ka/` has the same keys as the other catalogs. Written with Claude Code from the
 meaning of each English string; terminology and doubtful strings decided by a native Georgian speaker (@devius).
 Glyphs come from Noto Sans Georgian in craft-fonts, which the pinned craft-fonts already has; a test checks it.
 ## Italian
 
 **Italiano** (`it`) uses the informal "tu". `it` and `it-IT` select it, as does the system language when it is
-Italian. `crates/ui-egui/src/i18n/it/` has the same keys as the other catalogs, written from the English
+Italian. `crates/i18n/catalogs/it/` has the same keys as the other catalogs, written from the English
 source strings. It was drafted with an AI and not yet reviewed by a native speaker; corrections are welcome.
 Product and technology names, tool ids and shortcuts keep their spelling. The kind detection that reads a
 request also knows *gioco* and *sito*, so a translated suggestion keeps its project kind. Clean room is
@@ -56,7 +56,7 @@ request also knows *gioco* and *sito*, so a translated suggestion keeps its proj
 ## Vietnamese
 
 **Tiếng Việt** (`vi`) addresses the person as *bạn*. `vi` and `vi-VN` select it, as does the system
-language when it is Vietnamese. `crates/ui-egui/src/i18n/vi/` has the same keys as the other
+language when it is Vietnamese. `crates/i18n/catalogs/vi/` has the same keys as the other
 catalogs, written from the English source strings in NFC (precomposed) Unicode. It was drafted with
 an AI and not yet reviewed by a native speaker; corrections are welcome. Product, technology and
 engine names, tool ids and shortcuts keep their spelling. The glossary: *Phòng sạch* (Clean room),
@@ -93,12 +93,12 @@ Thai glyphs come from Noto Sans Thai in craft-fonts, which the script test in `t
 
 ## Scope and format
 
-The catalogs in `crates/ui-egui/src/i18n/` (one folder per language: `cs/`, `de/`, `es/`, `et/`,
+The catalogs in `crates/i18n/catalogs/` (one folder per language: `cs/`, `de/`, `es/`, `et/`,
 `it/`, `ka/`, `ko/`, `pt-br/`, `ru/`, `th/`, `tr/`, `vi/`, `zh-hans/` and `zh-hant/`) contain
 original translations under the repository's MIT OR Apache-2.0 licence. Each `.tsv` file in a
 folder has UTF-8 lines with two columns: `English source<TAB>translation`. Comments begin with
 `#`; `\n` represents a newline. `build.rs` joins a folder's files in name order, and the language
-registry in `i18n.rs` embeds the result.
+registry in `crates/i18n/src/lib.rs` embeds the result.
 
 Add new strings in a file of your own in each language folder, named for your branch or roadmap
 item (`de/r5.4-context-budget.tsv`), not at the end of `core.tsv`: two PRs that append to the same
@@ -163,7 +163,7 @@ widget labels and registered engine tool titles and groups; it also runs in
 held in tables, so review those when adding or changing UI code.
 
 A UI change can land with its new strings in English while native speakers review the
-translations in a PR of their own. List each new string in `crates/ui-egui/src/i18n/awaiting.txt`
+translations in a PR of their own. List each new string in `crates/i18n/catalogs/awaiting.txt`
 (one per line, as in a catalog's first column). The coverage command lets the strings listed
 there be missing, and the app shows them in English until a catalog has them. The command fails
 once a listed string is in every catalog, or is no longer shown, so the translation PR takes it

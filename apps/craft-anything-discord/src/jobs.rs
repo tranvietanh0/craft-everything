@@ -46,6 +46,7 @@ impl JobStatus {
         matches!(self, JobStatus::Paused | JobStatus::Failed | JobStatus::Stopped | JobStatus::Interrupted)
     }
 
+    /// The status in English, the catalog key for how it is shown (also in commit messages).
     pub fn label(self) -> &'static str {
         match self {
             JobStatus::Queued => "waiting",
@@ -90,7 +91,9 @@ impl JobRecord {
 /// The Usage line of the board and `/status`: this run's, then the port's total when it differs.
 pub fn usage_line(job: Option<&Usage>, port: &Usage) -> String {
     match job {
-        Some(job) if job.turns < port.turns => format!("This run: {}\nPort total: {}", job.describe(), port.describe()),
+        Some(job) if job.turns < port.turns => {
+            craft_anything_i18n::trf("This run: {run}\nPort total: {total}", &[("run", &job.describe()), ("total", &port.describe())])
+        }
         Some(job) => job.describe(),
         None => port.describe(),
     }

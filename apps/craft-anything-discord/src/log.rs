@@ -1,6 +1,7 @@
 //! One event → one line for the batched "Log" thread. The board shows the summary; this keeps the detail.
 
 use crate::events::Event;
+use craft_anything_i18n::trf;
 
 /// `None` for events that stay off the Log thread (the board or a stored turn already shows them).
 pub fn log_line(event: &Event) -> Option<String> {
@@ -14,11 +15,16 @@ pub fn log_line(event: &Event) -> Option<String> {
             let mark = if *ok { "✔" } else { "✖" };
             Some(format!("{mark} {tool}: {summary}"))
         }
-        Event::ConsentNeeded { tool, title, .. } => Some(format!("approval wanted for {tool} ({title}); refused under --unattended")),
-        Event::Ask { title, .. } => Some(format!("question: {title}")),
-        Event::Checked { check, passed, .. } => Some(format!("check {check}: {}", if *passed { "passed" } else { "failed" })),
-        Event::Error { message, .. } => Some(format!("error: {message}")),
-        Event::Preview { url } => Some(format!("preview: {url}")),
+        Event::ConsentNeeded { tool, title, .. } => {
+            Some(trf("approval wanted for {tool} ({title}); refused under --unattended", &[("tool", tool), ("title", title)]))
+        }
+        Event::Ask { title, .. } => Some(trf("question: {title}", &[("title", title)])),
+        Event::Checked { check, passed, .. } => {
+            let verdict = if *passed { "check {check}: passed" } else { "check {check}: failed" };
+            Some(trf(verdict, &[("check", check)]))
+        }
+        Event::Error { message, .. } => Some(trf("error: {message}", &[("message", message)])),
+        Event::Preview { url } => Some(trf("preview: {url}", &[("url", url)])),
         Event::Project { .. } | Event::TurnDone { .. } | Event::Note {} | Event::Feature { .. } | Event::Finished { .. } | Event::Other => None,
     }
 }

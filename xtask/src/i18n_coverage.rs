@@ -90,14 +90,15 @@ pub fn check(root: &Path) -> bool {
         lookups.0.0.insert(spec.title.to_string());
         lookups.0.0.insert(spec.toolset.title().to_string());
     }
-    let awaiting_path = source.join("i18n").join(AWAITING);
+    let catalog_dir = root.join("crates/i18n/catalogs");
+    let awaiting_path = catalog_dir.join(AWAITING);
     let Ok(awaiting) = std::fs::read_to_string(&awaiting_path).map(|text| awaiting_keys(&text)) else {
         eprintln!("i18n: can't read {}", awaiting_path.display());
         return false;
     };
     let mut catalogs = Vec::new();
     for code in ["zh-hans", "zh-hant", "ru", "ko", "cs", "de", "ka", "es", "it", "vi", "pt-br", "tr", "th", "et"] {
-        let path = source.join("i18n").join(code);
+        let path = catalog_dir.join(code);
         let Some(text) = catalog_text(&path) else {
             eprintln!("i18n: can't read {}", path.display());
             return false;
@@ -114,7 +115,7 @@ pub fn check(root: &Path) -> bool {
     report.problems.is_empty()
 }
 
-/// A language's catalog files (`i18n/<code>/*.tsv`), joined in name order as `build.rs` joins them.
+/// A language's catalog files (`catalogs/<code>/*.tsv`), joined in name order as `build.rs` joins them.
 fn catalog_text(dir: &Path) -> Option<String> {
     // An entry that can't be read fails the check rather than leaving a file out.
     let mut files = std::fs::read_dir(dir).ok()?.map(|e| e.map(|e| e.path())).collect::<std::io::Result<Vec<_>>>().ok()?;
@@ -128,7 +129,7 @@ fn catalog_text(dir: &Path) -> Option<String> {
     Some(text)
 }
 
-/// The list of strings that may be missing from the catalogs for now, beside them in `i18n/`.
+/// The list of strings that may be missing from the catalogs for now, beside them in `catalogs/`.
 const AWAITING: &str = "awaiting.txt";
 
 /// A catalog's keys, read as the app reads them (`i18n::parse`): a key with an empty translation
@@ -241,7 +242,7 @@ mod tests {
     /// The list in the repository parses, so CI's check reads what's committed.
     #[test]
     fn the_committed_list_is_readable() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/ui-egui/src/i18n").join(AWAITING);
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/i18n/catalogs").join(AWAITING);
         assert!(std::fs::read_to_string(path).is_ok());
     }
 }

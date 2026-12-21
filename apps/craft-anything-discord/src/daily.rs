@@ -8,6 +8,7 @@ use crate::cost::Usage;
 use crate::saved_queue::BOT_DIR;
 use crate::state::PortState;
 use chrono::{DateTime, FixedOffset, Local, NaiveDate, NaiveTime, TimeDelta, Utc};
+use craft_anything_i18n::{tr, trf};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -130,23 +131,30 @@ fn names(set: &BTreeSet<String>) -> String {
 
 /// The summary message for `date`.
 pub fn render(date: NaiveDate, days: &[PortDay]) -> String {
-    let mut text = format!("📋 **Daily summary for {date}** (last 24 hours)\n");
+    let mut text = format!("📋 {}\n", trf("**Daily summary for {date}** (last 24 hours)", &[("date", &date.to_string())]));
     if days.is_empty() {
-        text.push_str("No port was worked on.");
+        text.push_str(&tr("No port was worked on."));
         return text;
     }
     for day in days {
         text.push_str(&format!("\n**{}** <#{}>\n", day.label, day.channel));
         for (icon, what, set) in [("🧪", "Ready to test", &day.ready), ("✅", "Passed", &day.passed), ("❌", "Broken", &day.broken)] {
             if !set.is_empty() {
-                text.push_str(&format!("{icon} {what}: {}\n", names(set)));
+                text.push_str(&format!("{icon} {}: {}\n", tr(what), names(set)));
             }
         }
-        text.push_str(&format!("Tests: {} passed, {} failed · Cost: {}\n", day.passes, day.fails, day.usage.cost_text()));
+        let (passes, fails, cost) = (day.passes.to_string(), day.fails.to_string(), day.usage.cost_text());
+        let line = trf("Tests: {passes} passed, {fails} failed · Cost: {cost}", &[("passes", &passes), ("fails", &fails), ("cost", &cost)]);
+        text.push_str(&format!("{line}\n"));
     }
     let total = Usage::total(days.iter().map(|d| &d.usage));
     let (passes, fails) = days.iter().fold((0, 0), |(p, f), d| (p + d.passes, f + d.fails));
-    text.push_str(&format!("\n{} ports · tests {passes} passed, {fails} failed · total cost {}", days.len(), total.cost_text()));
+    let (ports, passes, fails, cost) = (days.len().to_string(), passes.to_string(), fails.to_string(), total.cost_text());
+    let line = trf(
+        "{ports} ports · tests {passes} passed, {fails} failed · total cost {cost}",
+        &[("ports", &ports), ("passes", &passes), ("fails", &fails), ("cost", &cost)],
+    );
+    text.push_str(&format!("\n{line}"));
     text
 }
 

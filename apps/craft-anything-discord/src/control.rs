@@ -4,6 +4,7 @@
 use crate::board::{Board, FeatureState, format_elapsed};
 use crate::jobs::JobRecord;
 use crate::state::PortState;
+use craft_anything_i18n::{tr, trf};
 use std::time::Duration;
 
 /// Only members with the porter role run the control commands.
@@ -25,10 +26,10 @@ pub enum Place {
 impl Place {
     fn describe(self) -> String {
         match self {
-            Place::Running => "running now".to_owned(),
-            Place::Waiting(n) => format!("waiting, position {n}"),
-            Place::NotQueued => "not in the queue".to_owned(),
-            Place::App => "built in the craft desktop app (from app)".to_owned(),
+            Place::Running => tr("running now"),
+            Place::Waiting(n) => trf("waiting, position {position}", &[("position", &n.to_string())]),
+            Place::NotQueued => tr("not in the queue"),
+            Place::App => tr("built in the craft desktop app (from app)"),
         }
     }
 }
@@ -46,56 +47,55 @@ fn features_text(board: &Board) -> String {
         .iter()
         .filter_map(|(state, label)| {
             let names: Vec<&str> = board.features().iter().filter(|(_, s)| s == state).map(|(n, _)| n.as_str()).collect();
-            (!names.is_empty()).then(|| format!("{} {label} ({}): {}", state.icon(), names.len(), names.join(", ")))
+            (!names.is_empty()).then(|| format!("{} {} ({}): {}", state.icon(), tr(label), names.len(), names.join(", ")))
         })
         .collect();
-    if lines.is_empty() { "No features reported yet.".to_owned() } else { lines.join("\n") }
+    if lines.is_empty() { tr("No features reported yet.") } else { lines.join("\n") }
 }
 
 /// The `/status` answer for a port: its stage, its features by state, its place in the queue, how
 /// long its last job ran and what the port has cost.
 pub fn status_text(state: &PortState, place: Place, elapsed: Duration) -> String {
     let board = state.board.clone().unwrap_or_default();
-    let stage = board.stage().map_or("not started", |s| s.label());
-    let job = state.last_job().map_or_else(|| "none yet".to_owned(), |j| format!("#{} ({})", j.id, j.status.label()));
-    format!(
-        "**{}**\nStage: {stage}\nQueue: {}\nLast job: {job}\nRunning time: {}\nUsage: {}\n\n**Features**\n{}",
-        state.label,
-        place.describe(),
-        format_elapsed(elapsed),
-        state.usage_line(None).replace('\n', " · "),
-        features_text(&board),
-    )
+    let stage = tr(board.stage().map_or("not started", |s| s.label()));
+    let job = state.last_job().map_or_else(|| tr("none yet"), |j| format!("#{} ({})", j.id, tr(j.status.label())));
+    let usage = state.usage_line(None).replace('\n', " · ");
+    let details = trf(
+        "Stage: {stage}\nQueue: {queue}\nLast job: {job}\nRunning time: {elapsed}\nUsage: {usage}",
+        &[("stage", &stage), ("queue", &place.describe()), ("job", &job), ("elapsed", &format_elapsed(elapsed)), ("usage", &usage)],
+    );
+    format!("**{}**\n{details}\n\n**{}**\n{}", state.label, tr("Features"), features_text(&board))
 }
 
 /// The job `/resume` carries on, or why there is none. `project_exists`: the port's project folder
 /// holds a project (`rebuild --continue-in` needs one).
 pub fn resumable(state: &PortState, project_exists: bool) -> Result<&JobRecord, String> {
-    let job = state.last_job().ok_or("This port has no run to resume yet.")?;
+    let job = state.last_job().ok_or_else(|| tr("This port has no run to resume yet."))?;
+    let status = tr(job.status.label());
     if job.status.is_active() {
-        return Err(format!("This port's job is already {}.", job.status.label()));
+        return Err(trf("This port's job is already {status}.", &[("status", &status)]));
     }
     if !job.status.can_resume() {
-        return Err(format!("The last run {}; there is nothing to resume. Use /retry to run it again.", job.status.label()));
+        return Err(trf("The last run {status}; there is nothing to resume. Use /retry to run it again.", &[("status", &status)]));
     }
     if !project_exists {
-        return Err("The project folder holds no project yet, so there is nothing to continue. Use /retry to start again.".to_owned());
+        return Err(tr("The project folder holds no project yet, so there is nothing to continue. Use /retry to start again."));
     }
     Ok(job)
 }
 
 /// The job `/retry` runs again from its request, or why it can't.
 pub fn retryable(state: &PortState) -> Result<&JobRecord, String> {
-    let job = state.last_job().ok_or("This port has no run to retry yet.")?;
+    let job = state.last_job().ok_or_else(|| tr("This port has no run to retry yet."))?;
     if job.status.is_active() {
-        return Err(format!("This port's job is already {}; /stop it first.", job.status.label()));
+        return Err(trf("This port's job is already {status}; /stop it first.", &[("status", &tr(job.status.label()))]));
     }
     Ok(job)
 }
 
 /// Whether `/stop` has a job to stop.
 pub fn stoppable(state: &PortState) -> Result<&JobRecord, String> {
-    state.last_job().filter(|j| j.status.is_active()).ok_or_else(|| "Nothing is running or waiting for this port.".to_owned())
+    state.last_job().filter(|j| j.status.is_active()).ok_or_else(|| tr("Nothing is running or waiting for this port."))
 }
 
 /// The commands that control a run; a project mirrored from the desktop app is run from there.
@@ -105,8 +105,9 @@ pub const RUN_COMMANDS: [&str; 3] = ["stop", "resume", "retry"];
 /// the desktop app's. `None` for the commands that work there (`/status`, `/note`).
 pub fn app_owned_answer(command: &str) -> Option<String> {
     RUN_COMMANDS.contains(&command).then(|| {
-        format!(
-            "This build belongs to the craft desktop app, so /{command} can't control it: stop, resume or retry it in the app. /status and /note work here."
+        trf(
+            "This build belongs to the craft desktop app, so /{command} can't control it: stop, resume or retry it in the app. /status and /note work here.",
+            &[("command", command)],
         )
     })
 }
