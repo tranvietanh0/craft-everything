@@ -1,7 +1,7 @@
 //! Talking to herdr: one call runs its CLI and returns what it printed. Everything else here reads
 //! herdr's JSON, so it is tested with a fake [`HerdrCall`] and no herdr at all.
 
-use craft_anything_platform::process::Process;
+use craft_anything_platform::process::{Launch, Process};
 use serde_json::Value;
 use std::time::Duration;
 
@@ -21,6 +21,8 @@ impl HerdrError {
 /// Runs herdr with `args` and returns its stdout, or its error.
 pub trait HerdrCall: Send + Sync {
     fn call(&self, args: &[String]) -> Result<String, HerdrError>;
+    /// Start herdr's headless server and return at once; it outlives us.
+    fn start_server(&self) -> Result<(), HerdrError>;
 }
 
 /// The real herdr program.
@@ -39,6 +41,10 @@ impl HerdrCall for HerdrCli {
             .run()
             .map_err(|e| HerdrError::new("spawn", e.message))?;
         outcome(out.success, &out.stdout_text(), &out.stderr_text())
+    }
+
+    fn start_server(&self) -> Result<(), HerdrError> {
+        Launch::new(&self.program).arg("server").hide_console().label("herdr").start().map(|_| ()).map_err(|e| HerdrError::new("spawn", e.message))
     }
 }
 
@@ -93,10 +99,30 @@ impl AgentState {
     }
 }
 
-/// Whether the herdr server answers.
+/// Whether the herdr server answers (`herdr status server --json` says `"running": true`; the plain
+/// text says "status: not running" when it doesn't, so it isn't searched for "running").
 pub fn status(h: &dyn HerdrCall) -> Result<(), HerdrError> {
-    let out = h.call(&["status".into()])?;
-    if out.contains("running") { Ok(()) } else { Err(HerdrError::new("not_running", format!("herdr's server isn't running: {}", out.trim()))) }
+    let v = json(&h.call(&["status".into(), "server".into(), "--json".into()])?)?;
+    if v.get("running").and_then(Value::as_bool) == Some(true) {
+        return Ok(());
+    }
+    Err(HerdrError::new("server_not_running", "herdr's server isn't running"))
+}
+
+/// The server answers, started here first when it doesn't (herdr keeps it after we exit). Waits
+/// `looks` × `tick` for a started server to answer.
+pub fn ensure_running(h: &dyn HerdrCall, tick: Duration, looks: u32) -> Result<(), HerdrError> {
+    if status(h).is_ok() {
+        return Ok(());
+    }
+    h.start_server()?;
+    for _ in 0..looks {
+        std::thread::sleep(tick);
+        if status(h).is_ok() {
+            return Ok(());
+        }
+    }
+    status(h)
 }
 
 /// The first workspace labelled `label`.
@@ -206,6 +232,47 @@ mod tests {
         }
         assert!(outcome(true, "{\"result\":{}}", "").is_ok());
         assert_eq!(outcome(false, "", "boom").unwrap_err().message, "boom", "a failure without JSON says what herdr printed");
+    }
+
+    /// herdr whose server is down until `start_server` is called.
+    struct Server {
+        up: std::sync::atomic::AtomicBool,
+        starts: std::sync::atomic::AtomicU32,
+        starts_up: bool,
+    }
+
+    impl HerdrCall for Server {
+        fn call(&self, _: &[String]) -> Result<String, HerdrError> {
+            // herdr 0.9.3's replies, with and without its server.
+            Ok(if self.up.load(std::sync::atomic::Ordering::SeqCst) {
+                r#"{"status":"running","running":true}"#
+            } else {
+                r#"{"status":"not running","running":false}"#
+            }
+            .into())
+        }
+
+        fn start_server(&self) -> Result<(), HerdrError> {
+            self.starts.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.up.store(self.starts_up, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_stopped_server_is_started_and_a_running_one_left_alone() {
+        let server = |up: bool, starts_up| Server { up: up.into(), starts: 0.into(), starts_up };
+        let down = server(false, true);
+        assert!(status(&down).is_err(), "\"not running\" is not running");
+        assert!(ensure_running(&down, Duration::ZERO, 3).is_ok());
+        assert_eq!(down.starts.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+        let up = server(true, true);
+        assert!(ensure_running(&up, Duration::ZERO, 3).is_ok());
+        assert_eq!(up.starts.load(std::sync::atomic::Ordering::SeqCst), 0);
+
+        let broken = server(false, false);
+        assert_eq!(ensure_running(&broken, Duration::ZERO, 3).unwrap_err().code, "server_not_running");
     }
 
     #[test]

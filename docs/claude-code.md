@@ -110,7 +110,9 @@ How a conversation runs:
   again). Claude Code's folder is the Windows profile's `.claude` (asked of `cmd.exe` once).
 - herdr is found from the backend's program setting, else `CRAFT_HERDR`, else `herdr` on PATH,
   else the newest `~/.herdr/packages/standalone/releases/*/herdr(.exe)` in the home folder herdr
-  runs under. It is offered as a backend when `herdr status` says its server is running.
+  runs under. It is offered as a backend when herdr is installed. When `herdr status server --json`
+  says its server isn't running, a build starts it (`herdr server`, without a window), and herdr
+  keeps it after Craft Anything exits; run `herdr` to look at its workspaces.
 
 What is different from the headless adapter:
 
