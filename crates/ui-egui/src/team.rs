@@ -234,17 +234,17 @@ pub fn show(panel: &mut TeamPanel, ui: &mut Ui, roster: &Roster) -> Option<TeamA
             View::Team(_) => {}
         }
         ui.add_space(theme::space::SM);
-        let builder = team_chart::builder_card(&t, team);
+        let builder = team_chart::builder_card(team);
         let mut cards: Vec<CardView> = roster
             .roles
             .iter()
             .map(|role| {
                 let nodes = matched.by_role.get(&role.id).map(Vec::as_slice).unwrap_or_default();
-                team_chart::role_card(&t, role, nodes, &team_chart::file_line(roster.clean_room, &files, &role.id))
+                team_chart::role_card(role, nodes, &team_chart::file_line(roster.clean_room, &files, &role.id))
             })
             .collect();
         if !matched.others.is_empty() {
-            cards.push(team_chart::others_card(&t, &matched.others));
+            cards.push(team_chart::others_card(&matched.others));
         }
         if let Some(card) = team_chart::chart(ui, &t, &builder, &cards, &panel.selected) {
             panel.selected = card;
