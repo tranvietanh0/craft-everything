@@ -96,8 +96,13 @@ impl HerdrCall for Fake {
                 std::io::Write::write_all(&mut f, lines.as_bytes()).unwrap();
                 Ok("{}".into())
             }
+            ["status", "server", "--json"] => Ok(r#"{"status":"running","running":true}"#.into()),
             _ => Ok("{}".into()),
         }
+    }
+
+    fn start_server(&self) -> Result<(), HerdrError> {
+        Ok(())
     }
 }
 

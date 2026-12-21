@@ -47,7 +47,7 @@ pub(super) enum StartError {
 fn failed(what: &str, e: HerdrError) -> StartError {
     StartError::Failed(
         ToolError::new(ErrorCode::BadSettings, format!("herdr couldn't {what}: {} ({})", e.message, e.code))
-            .with_remediation("Check that herdr is running (`herdr status`), then try again."),
+            .with_remediation("Run `herdr status` to see whether its server answers, then try again."),
     )
 }
 
@@ -67,6 +67,8 @@ pub(super) fn start(env: &Env, spec: &CliSpec, resume: Option<&str>) -> Result<S
     let label = paths::workspace_label(&project);
     let sessions = env.claude_home.join("projects").join(paths::transcript_dir_name(&cwd));
     let fork = spec.question && resume.is_some();
+    // The server may have stopped since the build began (a restart, `herdr server stop`).
+    client::ensure_running(env.herdr, env.tick, 15).map_err(|e| failed("start its server", e))?;
     let session = match resume.filter(|_| !fork) {
         Some(id) if !sessions.join(format!("{id}.jsonl")).is_file() => return Err(StartError::Lost),
         Some(id) => id.to_string(),

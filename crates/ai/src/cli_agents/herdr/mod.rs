@@ -34,6 +34,9 @@ pub const HERDR_VAR: &str = "CRAFT_HERDR";
 /// How a status that Claude Code waits for the person in herdr starts (the Discord board shows it
 /// as paused).
 pub const WAITING_STATUS: &str = "Waiting for approval in herdr";
+/// A herdr server started for a build gets `SERVER_LOOKS` × `SERVER_TICK` to answer.
+const SERVER_TICK: Duration = Duration::from_millis(250);
+const SERVER_LOOKS: u32 = 40;
 
 /// Claude Code, interactive, in a herdr pane.
 #[derive(Default)]
@@ -79,9 +82,9 @@ impl AgentAdapter for ClaudeCodeHerdr {
 
     fn check_tool_server(&self, stop: &CancelToken) -> Result<(), ToolError> {
         let herdr = program(&BackendOptions::default(), &Host::current())?;
-        if let Err(e) = client::status(&client::HerdrCli { program: herdr.clone() }) {
-            return Err(ToolError::new(ErrorCode::EngineMissing, format!("herdr at {herdr} isn't answering: {}", e.message))
-                .with_remediation("Start herdr on this computer (open it once), then try again."));
+        if let Err(e) = client::ensure_running(&client::HerdrCli { program: herdr.clone() }, SERVER_TICK, SERVER_LOOKS) {
+            return Err(ToolError::new(ErrorCode::EngineMissing, format!("herdr at {herdr} didn't start its server: {} ({})", e.message, e.code))
+                .with_remediation("Run `herdr` in a terminal to start it and see why, then try again."));
         }
         super::cli_can_start(craft_anything_platform::self_cli_path().as_deref(), stop)
     }
@@ -161,10 +164,10 @@ pub fn claude_home(host: &Host) -> Option<PathBuf> {
     }
 }
 
-/// Whether herdr answers here, for detection: its program and the server's reply.
+/// Whether herdr is installed here, for detection: its program. Its server needn't be running: a
+/// build starts it.
 pub fn reachable() -> Option<String> {
-    let herdr = program(&BackendOptions::default(), &Host::current()).ok()?;
-    client::status(&client::HerdrCli { program: herdr.clone() }).ok().map(|_| herdr)
+    program(&BackendOptions::default(), &Host::current()).ok()
 }
 
 /// A random version 4 UUID, for `--session-id`: the transcript is then `<id>.jsonl`.
