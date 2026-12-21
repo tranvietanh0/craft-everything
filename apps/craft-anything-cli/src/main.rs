@@ -212,6 +212,9 @@ fn usage(msg: &str) -> u8 {
 /// The engine with settings loaded, the run's mode, and the project (if any) opened.
 pub fn make_engine(project: Option<&Path>, deep_for_run: Option<bool>) -> Result<Arc<Engine>, ToolError> {
     craft_anything_platform::sync::start_watchdog(craft_anything_engine::settings::config_dir().join("logs"));
+    // Projects this CLI makes are announced to the Discord bot the same way the desktop app's are
+    // (docs/discord-bot.md): the bot's env file names the folder when CRAFT_DISCORD_REGISTER is unset.
+    craft_anything_engine::discord_autostart::enable_from_env();
     let mut session = Session::new(Settings::load());
     session.deep_for_run = deep_for_run;
     if let Some(dir) = project {

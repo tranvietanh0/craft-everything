@@ -14,7 +14,9 @@ use crate::{icons, widgets};
 use craft_anything_ai::team::agent_files::{self, FileOwner};
 use craft_anything_ai::team::discord::{BotLink, bot_link};
 use craft_anything_ai::team::{AgentNode, AgentState, Session, Team, TeamWatch, ToolGroup, by_role, sessions, skill_names, transcript_dirs};
+use craft_anything_engine::discord_autostart::{self, Outcome, Snapshot};
 use craft_anything_engine::team::Role;
+use craft_anything_platform::discord_pid::BotStatus;
 use craft_anything_platform::sync::Mutex;
 use egui::{RichText, Ui};
 use std::collections::BTreeMap;
@@ -47,6 +49,8 @@ struct Shared {
     sessions: Vec<Session>,
     team: View,
     bot: Option<BotLink>,
+    /// Whether the Discord bot runs, read by the worker, with the last start attempt's outcome.
+    bot_state: Option<(Snapshot, Option<Outcome>)>,
     /// The subagent files in the project's `.claude/agents`, and whose each is.
     files: Result<BTreeMap<String, FileOwner>, String>,
     running: bool,
@@ -61,6 +65,7 @@ impl Default for Shared {
             sessions: Vec::new(),
             team: View::default(),
             bot: None,
+            bot_state: None,
             files: Ok(BTreeMap::new()),
             running: false,
         }
@@ -124,7 +129,9 @@ impl TeamPanel {
 /// no longer shown.
 fn watch(shared: &Mutex<Shared>, root: &Path, ctx: &egui::Context) {
     let dirs = transcript_dirs(root);
-    let register = std::env::var_os(craft_anything_engine::workspace::register::REGISTER_VAR).filter(|v| !v.is_empty()).map(PathBuf::from);
+    // The folder the bot reads: CRAFT_DISCORD_REGISTER, else the one its env file names. A file
+    // that can't be read leaves the link saying "not followed" (the worker runs off the UI thread).
+    let register = discord_autostart::register_target().ok().flatten();
     let mut current: Option<TeamWatch> = None;
     let mut current_id = String::new();
     loop {
@@ -158,6 +165,7 @@ fn watch(shared: &Mutex<Shared>, root: &Path, ctx: &egui::Context) {
             }
         };
         let bot = bot_link(root, register.as_deref());
+        let bot_state = (discord_autostart::snapshot(), discord_autostart::last_outcome());
         let files = agent_files::owners(root).map_err(|e| e.message);
         {
             let mut s = shared.lock().unwrap_or_else(PoisonError::into_inner);
@@ -165,6 +173,7 @@ fn watch(shared: &Mutex<Shared>, root: &Path, ctx: &egui::Context) {
             s.sessions = list;
             s.team = team;
             s.bot = Some(bot);
+            s.bot_state = Some(bot_state);
             s.files = files;
         }
         ctx.request_repaint();
@@ -185,9 +194,9 @@ pub struct Roster<'a> {
 pub fn show(panel: &mut TeamPanel, ui: &mut Ui, roster: &Roster) -> Option<TeamAction> {
     panel.keep_alive(ui.ctx());
     let t = Tokens::get(ui.ctx());
-    let (sessions, view, bot, dirs, chosen, files) = {
+    let (sessions, view, bot, bot_state, dirs, chosen, files) = {
         let s = panel.shared.lock().unwrap_or_else(PoisonError::into_inner);
-        (s.sessions.clone(), s.team.clone(), s.bot.clone(), s.dirs.clone(), s.chosen.clone(), s.files.clone())
+        (s.sessions.clone(), s.team.clone(), s.bot.clone(), s.bot_state.clone(), s.dirs.clone(), s.chosen.clone(), s.files.clone())
     };
     let team = match &view {
         View::Team(team) => Some(team.as_ref()),
@@ -258,7 +267,7 @@ pub fn show(panel: &mut TeamPanel, ui: &mut Ui, roster: &Roster) -> Option<TeamA
         }
         ui.add_space(theme::space::MD);
         if let Some(bot) = &bot {
-            discord(ui, &t, bot);
+            discord(ui, &t, bot, bot_state.as_ref());
         }
     });
     team_editor::show(ui.ctx(), &mut panel.editor, roster.roles, roster.is_default, panel.saving.is_some())
@@ -488,7 +497,27 @@ fn details(ui: &mut Ui, t: &Tokens, node: &AgentNode, id: &str, depth: usize) {
     }
 }
 
-fn discord(ui: &mut Ui, t: &Tokens, bot: &BotLink) {
+/// The bot's state as one line: whether it runs, and what the last automatic start said.
+fn bot_state_line(t: &Tokens, state: Option<&(Snapshot, Option<Outcome>)>) -> (String, egui::Color32) {
+    let Some((snapshot, outcome)) = state else {
+        return (tr("Checking whether the bot runs…"), t.text_dim);
+    };
+    match (snapshot, outcome) {
+        (Snapshot::NotConfigured { why }, _) => (trf("The bot isn't set up for this app: {why}", &[("why", why)]), t.text_dim),
+        (Snapshot::Unknown { why }, _) => (trf("Can't tell whether the bot runs: {why}", &[("why", why)]), t.danger),
+        (Snapshot::Known(BotStatus::Running { pid: Some(pid) }), _) => (trf("The bot is running (pid {pid}).", &[("pid", &pid.to_string())]), t.success),
+        (Snapshot::Known(BotStatus::Running { pid: None }), _) => (tr("The bot is running."), t.success),
+        (Snapshot::Known(BotStatus::OtherSystem { os, .. }), _) => {
+            (trf("The bot runs on {os}; this app can't check or start it from here.", &[("os", os)]), t.text_dim)
+        }
+        (Snapshot::Known(BotStatus::NotRunning), Some(Outcome::Failed { why, .. })) => {
+            (trf("The bot isn't running, and starting it failed: {why}", &[("why", why)]), t.danger)
+        }
+        (Snapshot::Known(BotStatus::NotRunning), _) => (tr("The bot isn't running. It starts when a project is made."), t.warning),
+    }
+}
+
+fn discord(ui: &mut Ui, t: &Tokens, bot: &BotLink, bot_state: Option<&(Snapshot, Option<Outcome>)>) {
     widgets::card(t).inner_margin(theme::pad::TIGHT).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
@@ -498,6 +527,9 @@ fn discord(ui: &mut Ui, t: &Tokens, bot: &BotLink) {
         ui.label(
             RichText::new(tr("The bot reads this project's files and posts what changed. No agent posts to Discord.")).color(t.text_faint).size(theme::CAPTION),
         );
+        let (state, state_colour) = bot_state_line(t, bot_state);
+        ui.add_space(theme::space::XS);
+        ui.add(egui::Label::new(RichText::new(state).color(state_colour)).wrap());
         let (text, colour) = match bot {
             BotLink::Port { slug, label, runs, cards } => (
                 trf(

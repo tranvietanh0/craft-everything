@@ -55,6 +55,10 @@ fn main() -> eframe::Result {
     start_guard::begin(&config);
 
     let settings = Settings::load();
+    // The Discord porter bot's env file says where new projects are announced; when it turns
+    // mirroring on, the bot is started in the background if it isn't running (no second copy).
+    craft_anything_engine::discord_autostart::enable_from_env();
+    craft_anything_engine::discord_autostart::start_in_background();
     let mut session = Session::new(settings);
     let plugins = craft_anything_engine::plugins::install(&mut session);
     let mut layer_tools = craft_anything_ai::tools();

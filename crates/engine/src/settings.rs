@@ -133,6 +133,11 @@ pub struct Settings {
     pub existing_files: Option<crate::workspace::ExistingFiles>,
     /// Generated game assets: the budget a new project starts with and the picture model.
     pub assets: AssetSettings,
+    /// Start the Discord porter bot when it is set up for mirroring and not running. `None` means
+    /// on (the default); `Some(false)` is the person's "off" (`discord_bot_autostart_set`).
+    pub discord_autostart: Option<bool>,
+    /// The Discord porter bot's program, when it isn't next to the app or on PATH.
+    pub discord_bot_program: Option<PathBuf>,
     /// External MCP servers whose tools are offered as Craft Anything tools (`[[plugins.mcp]]`).
     pub plugins: crate::plugins::PluginSettings,
     /// How builds are checked and when refining stops (`[build]`).
@@ -237,6 +242,8 @@ impl Default for Settings {
             project_folders: Vec::new(),
             existing_files: None,
             assets: AssetSettings::default(),
+            discord_autostart: None,
+            discord_bot_program: None,
             plugins: crate::plugins::PluginSettings::default(),
             build: BuildSettings::default(),
             not_loaded: None,

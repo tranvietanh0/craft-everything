@@ -39,46 +39,9 @@ impl Host {
     }
 }
 
-/// A Linux path as Windows reads it: `/mnt/c/x/y` is `C:\x\y`; any other absolute path is inside
-/// the distro (`\\wsl.localhost\<distro>\x`). A path already in Windows form keeps it.
-pub fn linux_to_windows(path: &str, distro: &str) -> String {
-    if is_windows_path(path) {
-        return path.replace('/', "\\");
-    }
-    if let Some(rest) = path.strip_prefix("/mnt/") {
-        let mut parts = rest.splitn(2, '/');
-        let drive = parts.next().unwrap_or_default();
-        if drive.len() == 1 && drive.chars().all(|c| c.is_ascii_alphabetic()) {
-            let tail = parts.next().unwrap_or_default().trim_end_matches('/').replace('/', "\\");
-            return format!("{}:\\{tail}", drive.to_ascii_uppercase());
-        }
-    }
-    let inside = path.trim_end_matches('/').replace('/', "\\");
-    format!("\\\\wsl.localhost\\{distro}{inside}")
-}
-
-/// A Windows path as WSL reads it: `C:\x` is `/mnt/c/x`; `\\wsl.localhost\<distro>\x` (or
-/// `\\wsl$\…`) is `/x`. `None` for anything else (a relative path, another share).
-pub fn windows_to_linux(path: &str) -> Option<String> {
-    let p = path.replace('\\', "/");
-    for share in ["//wsl.localhost/", "//wsl$/"] {
-        if let Some(rest) = p.strip_prefix(share) {
-            let inside = rest.split_once('/').map_or("", |(_, tail)| tail);
-            return Some(format!("/{inside}"));
-        }
-    }
-    if !is_windows_path(&p) {
-        return None;
-    }
-    let drive = p.chars().next()?.to_ascii_lowercase();
-    let tail = p.get(2..).unwrap_or_default().trim_start_matches('/').trim_end_matches('/');
-    Some(if tail.is_empty() { format!("/mnt/{drive}") } else { format!("/mnt/{drive}/{tail}") })
-}
-
-fn is_windows_path(path: &str) -> bool {
-    let b = path.as_bytes();
-    b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b.len() == 2 || b[2] == b'\\' || b[2] == b'/')
-}
+// The Linux/Windows path mapping lives in the platform crate, where the Discord bot's register
+// folder is resolved too; re-exported here for the herdr paths.
+pub use craft_anything_platform::wsl::{linux_to_windows, windows_to_linux};
 
 /// The folder name Claude Code keeps a working folder's sessions under (`projects/<name>`): every
 /// character that isn't an ASCII letter or digit becomes `-` (`C:\Users\me` is `C--Users-me`).

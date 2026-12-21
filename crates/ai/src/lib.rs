@@ -14,6 +14,7 @@ pub mod context;
 pub mod detect;
 mod failure;
 pub use craft_anything_engine::failure_log;
+pub mod discord_tools;
 pub mod http;
 mod jsonl_tail;
 pub mod key_tools;
@@ -560,6 +561,7 @@ pub fn tools() -> Vec<craft_anything_engine::ToolSpec> {
     v.extend(model_options::specs());
     v.extend(preset_tools::specs());
     v.extend(cli_agents::herdr::trust::specs());
+    v.extend(discord_tools::specs());
     v
 }
 

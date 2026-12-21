@@ -2,12 +2,13 @@
 //! A missing or malformed key is an error that names the key. The token is never printed.
 
 use crate::daily::Schedule;
+use craft_anything_platform::discord_env;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-/// Names the env file location override.
-pub const ENV_FILE_VAR: &str = "CRAFT_DISCORD_ENV";
+/// Names the env file location override (shared with the desktop app's auto-start).
+pub use craft_anything_platform::discord_env::ENV_FILE_VAR;
 /// Default upload cap for an APK or XAPK, when `MAX_UPLOAD_MB` is not set.
 pub const DEFAULT_MAX_UPLOAD_MB: u64 = 200;
 const BYTES_PER_MB: u64 = 1024 * 1024;
@@ -106,40 +107,12 @@ pub struct Config {
 
 /// Where the env file is: the `CRAFT_DISCORD_ENV` override, else `<home>/.config/craft-discord/.env`.
 pub fn env_file_path(explicit: Option<&str>, home: Option<&Path>) -> Result<PathBuf, ConfigError> {
-    if let Some(path) = explicit.map(str::trim).filter(|p| !p.is_empty()) {
-        return Ok(PathBuf::from(path));
-    }
-    let home = home.ok_or(ConfigError::NoHome)?;
-    Ok(home.join(".config").join("craft-discord").join(".env"))
+    discord_env::env_file_path(explicit, home).map_err(|_| ConfigError::NoHome)
 }
 
-/// Parses the env file text. Blank lines and `#` comments are skipped; any other line must be `KEY=VALUE`.
+/// Parses the env file text (the format is shared with the desktop app: [`discord_env::parse_env`]).
 pub fn parse_env(text: &str) -> Result<BTreeMap<String, String>, ConfigError> {
-    let mut map = BTreeMap::new();
-    for (index, raw) in text.lines().enumerate() {
-        let line = raw.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let line = line.strip_prefix("export ").map_or(line, str::trim_start);
-        let bad = || ConfigError::BadLine { line: index + 1 };
-        let (key, value) = line.split_once('=').ok_or_else(bad)?;
-        let key = key.trim();
-        if key.is_empty() {
-            return Err(bad());
-        }
-        map.insert(key.to_owned(), unquote(value.trim()).to_owned());
-    }
-    Ok(map)
-}
-
-fn unquote(value: &str) -> &str {
-    for quote in ['"', '\''] {
-        if let Some(inner) = value.strip_prefix(quote).and_then(|v| v.strip_suffix(quote)) {
-            return inner;
-        }
-    }
-    value
+    discord_env::parse_env(text).map_err(|e| ConfigError::BadLine { line: e.line })
 }
 
 impl Config {
