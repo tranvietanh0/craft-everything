@@ -8,6 +8,8 @@
 
 pub mod cancel;
 pub mod capture;
+pub mod discord_env;
+pub mod discord_pid;
 pub mod display;
 pub mod fs;
 pub mod process;
@@ -18,6 +20,7 @@ pub mod sync;
 pub mod text;
 pub mod which;
 pub mod window;
+pub mod wsl;
 
 pub use capture::{Capture, Event, EventKind, Sig, Spec as CaptureSpec};
 pub use fs::{backup_once, write_atomic, write_atomic_private};

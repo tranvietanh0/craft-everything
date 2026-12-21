@@ -27,6 +27,15 @@ fn main() -> ExitCode {
         Ok(language) => log::info!("posting in {language}"),
         Err(e) => log::warn!("{e}"),
     }
+    // Held until the bot ends: a second bot on the same PORTS_ROOT stops here, and the desktop app
+    // reads the same lock to tell whether to start one (craft_anything_platform::discord_pid).
+    let _claim = match claim_bot_folder(&config) {
+        Ok(claim) => claim,
+        Err(e) => {
+            eprintln!("craft-anything-discord: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
     let runtime = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
         Ok(r) => r,
         Err(e) => {
@@ -42,6 +51,19 @@ fn main() -> ExitCode {
         Err(e) => {
             eprintln!("craft-anything-discord: {e}");
             ExitCode::FAILURE
+        }
+    }
+}
+
+/// Takes `PORTS_ROOT/.bot` for this process, or says which bot already runs there.
+fn claim_bot_folder(config: &Config) -> Result<craft_anything_platform::discord_pid::Claim, String> {
+    let started_ms =
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX)).unwrap_or_default();
+    match craft_anything_platform::discord_pid::claim(&config.ports_root.join(".bot"), started_ms)? {
+        craft_anything_platform::discord_pid::Claimed::Held(claim) => Ok(claim),
+        craft_anything_platform::discord_pid::Claimed::AlreadyRunning { pid } => {
+            let which = pid.map_or_else(String::new, |p| format!(" (pid {p})"));
+            Err(format!("the Discord bot is already running{which} for {}; only one runs per PORTS_ROOT", config.ports_root.display()))
         }
     }
 }

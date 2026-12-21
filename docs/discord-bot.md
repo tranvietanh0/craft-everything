@@ -181,8 +181,13 @@ in the craft desktop app (or with `craft-anything-cli`) gets its own channel the
 created, and the bot follows it from then on: the board, feature progress and tester cards with
 Pass and Fail, as for a `/port` build. Projects made before this was set up are not picked up.
 
-**How a project is registered.** Craft writes a small file when it creates a project, if
-`CRAFT_DISCORD_REGISTER` (in craft's own environment) names a folder: `<folder>/<created_ms>-<name>.json`,
+**How a project is registered.** Craft writes a small file when it creates a project, in the folder
+`CRAFT_DISCORD_REGISTER` (in craft's own environment) names. Unset, the desktop app reads the folder
+from the bot's env file: `MIRROR_REGISTER_DIR`, else `PORTS_ROOT/.bot/register`, when that file has
+`MIRROR_APP_PROJECTS=1` (the app is told this at its start, so the bot's file is enough). A Linux
+folder (`/home/…`) is read from Windows through `\\wsl.localhost\<distro>` when `CRAFT_DISCORD_WSL_DISTRO`
+names the distro in the env file; without it, a Windows app says why the project wasn't registered.
+Each registration is `<folder>/<created_ms>-<name>.json`,
 written atomically, with the project folder (as craft sees it: a WSL path when craft runs in WSL), its
 name, request, kind (`website`, `local` or `none`), target and stack (often still empty then; the
 bot reads the stack from `craft.json` later), and `created_ms`. Point it at the bot's register
@@ -241,13 +246,39 @@ made and nothing is committed or pushed: the folder is the person's own.
 ```sh
 MIRROR_APP_PROJECTS=1
 # optional: MIRROR_REGISTER_DIR=/home/<you>/ports/.bot/register   MIRROR_POLL_SECS=5
+# the desktop app on Windows, when PORTS_ROOT is a WSL path: CRAFT_DISCORD_WSL_DISTRO=Ubuntu
 ```
 
-and in the environment craft starts in (the desktop app or the CLI, in WSL), the same folder:
+That is all for the desktop app: it finds the folder and [starts the bot](#starting-the-bot-from-the-app)
+when it isn't running. Anywhere else (the CLI, or craft started some other way), set the same folder
+yourself in craft's environment: `export CRAFT_DISCORD_REGISTER=/home/<you>/ports/.bot/register`.
+`CRAFT_DISCORD_REGISTER`, when set and not empty, always wins over the env file.
 
-```sh
-export CRAFT_DISCORD_REGISTER=/home/<you>/ports/.bot/register
-```
+## Starting the bot from the app
+
+When a project is made, and when the desktop app opens, craft starts the bot in the background if
+all of these hold: the env file turns mirroring on (`MIRROR_APP_PROJECTS=1`), automatic start is on
+(the default; see below) and the bot isn't running. A project's channel then appears without
+running the bot by hand. It never waits for the bot: the project is made first.
+
+- **Which program.** The first of: the path in the settings (`discord_bot_program`), the
+  `CRAFT_DISCORD_BOT` variable, `craft-anything-discord` (`.exe` on Windows) beside the app, and
+  `craft-anything-discord` on PATH. A program that isn't a file is reported, not run.
+- **How it runs.** Hidden (no console window), with `CRAFT_DISCORD_ENV` set to the env file it read,
+  and its output in `discord-bot.log` beside the settings. If it stops within two seconds, the
+  start counts as failed and the log says why.
+- **No second bot.** The bot holds an exclusive lock on `PORTS_ROOT/.bot/bot.lock` for its whole
+  run, so a second copy refuses to start ("already running"), whoever started the first. The
+  system releases a crashed bot's lock. `PORTS_ROOT/.bot/bot.pid` records the bot's process id and
+  its system, for display.
+- **A bot on another system.** A bot run in WSL, seen from the Windows app, can't be checked or
+  started from Windows: the app says it runs elsewhere and doesn't start a second one. Start that
+  bot in WSL, as the docs above say.
+- **Turning it off.** The `discord_bot_autostart_set` tool (in the app, the CLI and over MCP) sets
+  the setting: `enabled: false` stops the app starting the bot; a bot already running is left
+  alone. `enabled: true` saves the setting and starts the bot now if it can.
+- **Where you see it.** The Team tab's Discord section says whether the bot runs, and why a start
+  failed.
 
 ## Discord application setup
 
@@ -298,6 +329,7 @@ never printed or logged. Keep the file private (`chmod 600`) and out of git.
 | `MIRROR_REGISTER_DIR` | no | Where craft writes the registrations (`CRAFT_DISCORD_REGISTER`). Default `PORTS_ROOT/.bot/register`. |
 | `MIRROR_POLL_SECS` | no | How often, in seconds (1 to 3600), the register folder and the mirrored projects are looked at. Default 5. |
 | `BOT_LANGUAGE` | no | The language the bot posts in, a code from the desktop app's language list, such as `vi`. Default English. The bot uses the app's catalogs (`crates/i18n/catalogs/`) plus its own strings in `apps/craft-anything-discord/i18n/<code>.tsv` (Vietnamese so far); any message a catalog lacks, and a code with no catalog, is English. Slash command names, channel names and the Log thread's name stay English. |
+| `CRAFT_DISCORD_WSL_DISTRO` | no | Read by the desktop app only: the WSL distro whose folders a Windows app reads when `PORTS_ROOT` or the register folder is a Linux path (such as `Ubuntu`). Without it those paths can't be read from Windows, and the app says so. |
 
 The three `PLANE_*` keys go together: with none of them Plane is off, and with only some the bot
 stops and names the missing one. Without `GITHUB_OWNER` no repo is made.

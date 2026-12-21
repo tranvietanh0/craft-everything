@@ -1,10 +1,11 @@
-//! Telling another program that a project was just made: with `CRAFT_DISCORD_REGISTER` set to a
-//! folder, each new project writes `<folder>/<created_ms>-<slug>.json` there (atomically) with its
-//! folder, name, target and stack. The Discord porter bot reads that folder and mirrors the
-//! project in a channel (docs/discord-bot.md). Off when the variable is unset or empty. A failure
-//! never stops the project: it is logged.
+//! Telling another program that a project was just made: each new project writes
+//! `<folder>/<created_ms>-<slug>.json` (atomically) with its folder, name, target and stack, in
+//! the folder `CRAFT_DISCORD_REGISTER` names or, unset, the one the Discord porter bot's env file
+//! names (docs/discord-bot.md). The bot reads that folder and mirrors the project in a channel. A
+//! failure never stops the project: it is logged.
 
 use super::{Manifest, TargetRef, Workspace, slug};
+use crate::discord_autostart;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -65,15 +66,19 @@ pub fn register_in(dir: &Path, ws: &Workspace) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-/// Registers a just-made project when `CRAFT_DISCORD_REGISTER` names a folder.
+/// Registers a just-made project for the Discord bot, in the folder [`discord_autostart::register_target`]
+/// names (`CRAFT_DISCORD_REGISTER`, else the bot's env file), then starts the bot when it isn't
+/// running. A failure never stops the project: it is logged.
 pub(super) fn announce(ws: &Workspace) {
-    let Some(dir) = std::env::var_os(REGISTER_VAR).filter(|v| !v.is_empty()) else {
-        return;
-    };
-    match register_in(Path::new(&dir), ws) {
-        Ok(path) => log::info!("registered {} in {}", ws.root.display(), path.display()),
-        Err(e) => log::warn!("couldn't register {} for the Discord bot ({REGISTER_VAR}): {e}", ws.root.display()),
+    match discord_autostart::register_target() {
+        Ok(Some(dir)) => match register_in(&dir, ws) {
+            Ok(path) => log::info!("registered {} in {}", ws.root.display(), path.display()),
+            Err(e) => log::warn!("couldn't register {} for the Discord bot: {e}", ws.root.display()),
+        },
+        Ok(None) => {}
+        Err(e) => log::warn!("the Discord bot's register folder can't be read, so {} isn't registered: {e}", ws.root.display()),
     }
+    discord_autostart::start_in_background();
 }
 
 #[cfg(test)]
