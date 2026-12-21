@@ -1166,6 +1166,11 @@ impl CraftApp {
                 self.toast(tr("Called done. A new message carries on from here."), false);
             }
             ("project_approvals_set", r) => self.approval_set(r),
+            (project::TRUST_TOOL, Ok(_)) => {
+                self.toast(tr("Folder trusted. Trying again…"), false);
+                self.follow_up(None);
+            }
+            (project::TRUST_TOOL, Err(e)) => self.toast(format!("{} {}", tr("Couldn't trust the folder."), e.for_people()), true),
             (tool, r) if team::TEAM_TOOLS.contains(&tool) => self.team_changed(job, tool, r),
             ("project_questions_set", Ok(v)) => {
                 // What was saved (the person's other changes on disk come along).

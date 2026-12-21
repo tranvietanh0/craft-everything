@@ -23,6 +23,23 @@ pub fn log_line(event: &Event) -> Option<String> {
     }
 }
 
+/// A notice for the port's channel itself (not the Log thread) when the run needs the person:
+/// Claude Code waits at a dialog in herdr, or asks to trust the project folder. `None` otherwise.
+/// It says where to answer; there is no button here, so no one in the server can approve
+/// something that runs on the computer that builds.
+pub fn notice(event: &Event) -> Option<String> {
+    use craft_anything_ai::cli_agents::herdr::{WAITING_STATUS, trust};
+    match event {
+        Event::Error { message, .. } => trust::asked_folder(message).map(|folder| {
+            format!("🔐 Claude Code is asking to trust `{folder}`. Press **Trust this folder and continue** in the desktop app, and the build carries on.")
+        }),
+        Event::Status { text } if text.starts_with(WAITING_STATUS) => {
+            Some(format!("⏸ {text}\nAnswer it in the desktop app or in that herdr pane; the build waits until then."))
+        }
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -53,5 +70,17 @@ mod tests {
     fn a_refused_approval_says_it_was_refused() {
         let line = line_for(r#"{"type":"consent_needed","call_id":"c1","tool":"install","title":"Install SDK","explanation":"needs approval"}"#);
         assert!(line.is_some_and(|l| l.contains("refused")));
+    }
+
+    #[test]
+    fn a_wait_or_a_trust_question_gets_a_channel_notice_and_nothing_else_does() {
+        use craft_anything_ai::cli_agents::herdr::{WAITING_STATUS, trust};
+        let wait = Event::Status { text: format!("{WAITING_STATUS}: it is asking you.") };
+        assert!(notice(&wait).is_some_and(|n| n.contains("desktop app")));
+        let ask = format!("{}C:/ports/app{}\"craft app\").", trust::ASKS_PREFIX, trust::ASKS_SUFFIX);
+        let asked = Event::Error { message: ask, remediation: None, log: None };
+        assert!(notice(&asked).is_some_and(|n| n.contains("C:/ports/app") && n.contains("Trust this folder")));
+        assert_eq!(notice(&Event::Status { text: "Building".into() }), None);
+        assert_eq!(notice(&Event::Error { message: "boom".into(), remediation: None, log: None }), None);
     }
 }

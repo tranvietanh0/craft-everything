@@ -467,7 +467,9 @@ choose "Yes, I trust this folder". Claude Code in herdr itself still never answe
   profile asked of `cmd.exe`), or `CLAUDE_CONFIG_JSON`. Claude Code 2.1.332 keeps the answer as
   `projects["<folder>"].hasTrustDialogAccepted = true`, the folder as Windows sees it with forward
   slashes (`C:/Projects/ports/app/project`; a folder inside WSL is
-  `//wsl.localhost/<distro>/…`). Only that one key of that one folder is set.
+  `//wsl.localhost/<distro>/…`). Only that one key of that one folder is set. The write is
+  `craft_anything_ai::cli_agents::herdr::trust::trust_folder`, the same one the `project_folder_trust`
+  tool uses; the port-folder checks above stay in the bot.
 - **How the file is treated.** It must exist and be valid JSON, or nothing is written and the Log
   thread says why: the bot never creates or replaces it blindly. The new file is written next to it
   and renamed over it. Every other value is kept, but the keys come out sorted and spaced the way

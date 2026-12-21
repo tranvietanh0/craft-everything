@@ -147,10 +147,17 @@ under it, except a port that is a git repository of its own (the Discord bot's p
 `GITHUB_OWNER` is set): those need their own folder trusted. (Read from Claude Code's program, not
 tried live: trusting a folder is the person's step.)
 
+The person can also record that answer with the `project_folder_trust` tool (the CLI, MCP and the
+app's agent all call it). It trusts the open project's folder, or its workspace folder (where a
+rebuild's builder runs) when `folder` names it; any other folder is refused. It writes
+`projects["<folder>"].hasTrustDialogAccepted = true` into Claude Code's global `.claude.json`
+(`CLAUDE_CONFIG_JSON` when set, else the home folder's), in the path form Claude Code keys it by:
+`C:/…` with forward slashes on Windows. Only that key changes; the file is replaced atomically.
+Trusting a folder lets its own Claude Code settings and hooks run, so the tool needs consent.
+The writer is `craft_anything_ai::cli_agents::herdr::trust`, shared with the Discord bot.
+
 The Discord bot can record that answer for the port folders it makes itself, opt-in with
-`PRETRUST_PORTS=1`: it sets `projects["<folder>"].hasTrustDialogAccepted = true` in the Windows
-profile's `.claude.json` (the key and the path form, `C:/…` with forward slashes, read from Claude
-Code 2.1.332's program and its own file) before a herdr build, for nothing outside its
+`PRETRUST_PORTS=1`: it sets the same key before a herdr build, for nothing outside its
 `PORTS_ROOT`. The adapter still never answers the dialog. Details, the trade-off and the race with
 Claude Code writing the same file: [docs/discord-bot.md](discord-bot.md#trusting-port-folders-for-you).
 

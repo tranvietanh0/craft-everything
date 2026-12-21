@@ -10,6 +10,7 @@ mod conversation;
 pub mod paths;
 mod session;
 pub mod transcript;
+pub mod trust;
 
 pub use conversation::HerdrConversation;
 
