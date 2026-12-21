@@ -23,6 +23,10 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    match config.apply_language() {
+        Ok(language) => log::info!("posting in {language}"),
+        Err(e) => log::warn!("{e}"),
+    }
     let runtime = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
         Ok(r) => r,
         Err(e) => {

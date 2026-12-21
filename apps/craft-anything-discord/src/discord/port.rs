@@ -14,6 +14,7 @@ use craft_anything_discord::intake::{self, Source};
 use craft_anything_discord::jobs::JobKind;
 use craft_anything_discord::slug;
 use craft_anything_discord::state::PortState;
+use craft_anything_i18n::{tr, trf};
 use serenity::all::{
     ButtonStyle, ChannelId, ChannelType, CommandInteraction, Context, CreateActionRow, CreateButton, CreateChannel, CreateInteractionResponse,
     CreateInteractionResponseMessage, CreateMessage, CreateThread, EditInteractionResponse, GuildId, RoleId,
@@ -34,7 +35,7 @@ const CHANNEL_PREFIX: &str = "port-";
 pub async fn handle(ctx: &Context, cmd: &CommandInteraction, bot: &Arc<Bot>) {
     let porter = RoleId::new(bot.config.porter_role_id);
     if !cmd.member.as_ref().is_some_and(|m| m.roles.contains(&porter)) {
-        reply(ctx, cmd, "Only members with the porter role can use /port.").await;
+        reply(ctx, cmd, &tr("Only members with the porter role can use /port.")).await;
         return;
     }
     let options = command::read_options(cmd);
@@ -77,21 +78,24 @@ async fn progress(ctx: &Context, cmd: &CommandInteraction, text: &str) {
 async fn confirm(ctx: &Context, cmd: &CommandInteraction, options: &PortOptions, source: &Source) -> Result<bool, String> {
     let what = options.name.clone().or_else(|| source.suggested_name()).unwrap_or_else(|| "this app".to_owned());
     let buttons = CreateActionRow::Buttons(vec![
-        CreateButton::new(CONFIRM_ID).style(ButtonStyle::Success).label("I have the rights to port this app"),
-        CreateButton::new(CANCEL_ID).style(ButtonStyle::Secondary).label("Cancel"),
+        CreateButton::new(CONFIRM_ID).style(ButtonStyle::Success).label(tr("I have the rights to port this app")),
+        CreateButton::new(CANCEL_ID).style(ButtonStyle::Secondary).label(tr("Cancel")),
     ]);
     let ask = CreateInteractionResponseMessage::new()
-        .content(format!("Port **{what}** to {}? Only port apps you own or have written permission to port.", options.target.label()))
+        .content(trf(
+            "Port **{what}** to {target}? Only port apps you own or have written permission to port.",
+            &[("what", &what), ("target", options.target.label())],
+        ))
         .components(vec![buttons])
         .ephemeral(true);
     cmd.create_response(&ctx.http, CreateInteractionResponse::Message(ask)).await.map_err(|e| e.to_string())?;
     let message = cmd.get_response(&ctx.http).await.map_err(|e| e.to_string())?;
     let Some(press) = message.await_component_interaction(&ctx.shard).author_id(cmd.user.id).timeout(CONFIRM_TIMEOUT).await else {
-        progress(ctx, cmd, "Timed out: nothing was started.").await;
+        progress(ctx, cmd, &tr("Timed out: nothing was started.")).await;
         return Ok(false);
     };
     let confirmed = press.data.custom_id == CONFIRM_ID;
-    let text = if confirmed { "Starting: fetching the file…" } else { "Cancelled: nothing was started." };
+    let text = tr(if confirmed { "Starting: fetching the file…" } else { "Cancelled: nothing was started." });
     let update = CreateInteractionResponseMessage::new().content(text).components(Vec::new());
     press.create_response(&ctx.http, CreateInteractionResponse::UpdateMessage(update)).await.map_err(|e| e.to_string())?;
     Ok(confirmed)
@@ -110,7 +114,7 @@ async fn start(ctx: &Context, cmd: &CommandInteraction, bot: &Arc<Bot>, options:
     let (dl_source, cap) = (source.clone(), config.max_upload_bytes);
     let file = blocking(move || intake::download(&dl_source, &input_dir, cap)).await?.map_err(|e| e.to_string())?;
     let bytes = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
-    progress(ctx, cmd, "Reading the app's name and package…").await;
+    progress(ctx, cmd, &tr("Reading the app's name and package…")).await;
     let (cli, read) = (config.craft_cli.clone(), file.clone());
     let app: AppIdentity = blocking(move || identify::identify(&cli, &read)).await?;
     let label = options.name.clone().unwrap_or_else(|| app.label.clone());

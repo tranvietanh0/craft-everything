@@ -1,0 +1,72 @@
+# vi: the Discord bot's messages (BOT_LANGUAGE=vi). Address the person as "bạn". Licensed MIT OR Apache-2.0.
+# UTF-8: English source<TAB>translation. Keep placeholders and escapes intact.
+Waiting to start	Đang chờ bắt đầu
+n/a	không có
+running now	đang chạy
+waiting, position {position}	đang chờ, vị trí {position}
+not in the queue	không có trong hàng đợi
+built in the craft desktop app (from app)	được dựng trong ứng dụng craft trên máy tính (từ ứng dụng)
+No features reported yet.	Chưa có tính năng nào được báo cáo.
+none yet	chưa có
+Stage: {stage}\nQueue: {queue}\nLast job: {job}\nRunning time: {elapsed}\nUsage: {usage}	Giai đoạn: {stage}\nHàng đợi: {queue}\nViệc gần nhất: {job}\nThời gian chạy: {elapsed}\nMức dùng: {usage}
+Features	Tính năng
+This port has no run to resume yet.	Bản port này chưa có lần chạy nào để tiếp tục.
+This port's job is already {status}.	Việc của bản port này đã {status}.
+The last run {status}; there is nothing to resume. Use /retry to run it again.	Lần chạy gần nhất {status}; không có gì để tiếp tục. Dùng /retry để chạy lại.
+The project folder holds no project yet, so there is nothing to continue. Use /retry to start again.	Thư mục dự án chưa có dự án nào nên không có gì để tiếp tục. Dùng /retry để bắt đầu lại.
+This port has no run to retry yet.	Bản port này chưa có lần chạy nào để thử lại.
+This port's job is already {status}; /stop it first.	Việc của bản port này đã {status}; hãy /stop trước.
+Nothing is running or waiting for this port.	Không có gì đang chạy hoặc đang chờ cho bản port này.
+This build belongs to the craft desktop app, so /{command} can't control it: stop, resume or retry it in the app. /status and /note work here.	Bản dựng này thuộc ứng dụng craft trên máy tính nên /{command} không điều khiển được: hãy dừng, tiếp tục hoặc chạy lại trong ứng dụng. Ở đây vẫn dùng được /status và /note.
+no cost reported	chưa báo chi phí
+no agent turns yet	agent chưa chạy lượt nào
+{count} tokens	{count} token
+token count unknown	không rõ số token
+{tokens} over {turns} turns	{tokens} qua {turns} lượt
+**Daily summary for {date}** (last 24 hours)	**Tổng kết ngày {date}** (24 giờ qua)
+No port was worked on.	Không có bản port nào được làm.
+Tests: {passes} passed, {fails} failed · Cost: {cost}	Kiểm thử: {passes} đạt, {fails} lỗi · Chi phí: {cost}
+{ports} ports · tests {passes} passed, {fails} failed · total cost {cost}	{ports} bản port · kiểm thử {passes} đạt, {fails} lỗi · tổng chi phí {cost}
+Website	Trang web
+From the request only	Chỉ từ yêu cầu
+not chosen yet	chưa chọn
+**First look: {name}** (from app)	**Xem nhanh: {name}** (từ ứng dụng)
+**Target:** {target}	**Đích:** {target}
+**Stack:** {stack}	**Công nghệ:** {stack}
+**Builder:** {builder}	**Người dựng:** {builder}
+**Request:** {request}	**Yêu cầu:** {request}
+**Original screens ({count})**	**Màn hình gốc ({count})**
+… and {count} more	… và {count} màn hình nữa
+**Original screens:** {why}	**Màn hình gốc:** {why}
+**Original screens:** none (no pictures in capture/ or reference/).	**Màn hình gốc:** không có (không có ảnh trong capture/ hoặc reference/).
+What the study covered	Những gì đã khảo sát
+**Features:** none reported yet; they show on the board, with a tester card each, as the builder reports them.	**Tính năng:** chưa có; chúng sẽ hiện trên bảng, mỗi cái kèm một thẻ kiểm thử, khi người dựng báo cáo.
+**Features and flows ({count})**	**Tính năng và luồng ({count})**
+This run: {run}\nPort total: {total}	Lần chạy này: {run}\nTổng của bản port: {total}
+approval wanted for {tool} ({title}); refused under --unattended	cần duyệt {tool} ({title}); đã từ chối vì đang chạy --unattended
+question: {title}	câu hỏi: {title}
+error: {message}	lỗi: {message}
+preview: {url}	xem trước: {url}
+Tester {tester} passed **{feature}**.	Người kiểm thử {tester} đã cho đạt **{feature}**.
+Steps to reproduce: {steps}	Các bước tái hiện: {steps}
+Tester {tester} failed **{feature}**.	Người kiểm thử {tester} đánh lỗi **{feature}**.
+What went wrong: {what}	Lỗi gặp phải: {what}
+App profile: {name}	Hồ sơ ứng dụng: {name}
+Name	Tên
+Package	Gói
+unknown	không rõ
+Requested by	Người yêu cầu
+Progress: {label}	Tiến độ: {label}
+Elapsed	Đã chạy
+Usage	Mức dùng
+Last check	Lần kiểm tra gần nhất
+Preview	Xem trước
+📱 **{name}** {from}: a project made in the craft desktop app, mirrored here.\nFolder: `{folder}`\nTarget: {target}\nIt is built, stopped and resumed in the app. Here the board, feature progress and tester cards follow it; /status and /note work.	📱 **{name}** {from}: dự án tạo trong ứng dụng craft trên máy tính, được hiển thị song song ở đây.\nThư mục: `{folder}`\nĐích: {target}\nViệc dựng, dừng và tiếp tục làm trong ứng dụng. Ở đây có bảng tiến độ, tiến độ tính năng và thẻ kiểm thử theo sát nó; dùng được /status và /note.
+Only members with the porter role can use /port.	Chỉ thành viên có vai trò porter mới dùng được /port.
+I have the rights to port this app	Tôi có quyền port ứng dụng này
+Port **{what}** to {target}? Only port apps you own or have written permission to port.	Port **{what}** sang {target}? Chỉ port ứng dụng bạn sở hữu hoặc được cho phép bằng văn bản.
+Timed out: nothing was started.	Hết thời gian: chưa bắt đầu gì cả.
+Starting: fetching the file…	Đang bắt đầu: đang tải tệp…
+Cancelled: nothing was started.	Đã huỷ: chưa bắt đầu gì cả.
+Reading the app's name and package…	Đang đọc tên và gói của ứng dụng…
+(from app)	(từ ứng dụng)

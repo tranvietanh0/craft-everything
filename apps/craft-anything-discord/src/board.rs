@@ -4,6 +4,7 @@
 //! `bot.json`, so a restarted bot draws the last one again.
 
 use crate::events::Event;
+use craft_anything_i18n::{tr, trf};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::time::Duration;
@@ -34,6 +35,7 @@ impl Stage {
         }
     }
 
+    /// The stage's English name, the catalog key for its shown name.
     pub fn label(self) -> &'static str {
         match self {
             Stage::Study => "Study",
@@ -190,14 +192,14 @@ impl Board {
             // Claude Code in herdr waits for the person in its pane: the run is paused on them.
             (None, Some(s)) if s.starts_with(craft_anything_ai::cli_agents::herdr::WAITING_STATUS) => format!("⏸ {s}"),
             (None, Some(s)) => s.clone(),
-            (None, None) => "Waiting to start".to_owned(),
+            (None, None) => tr("Waiting to start"),
         }
     }
 
     /// `usage` is the line shown in the Usage field ([`crate::jobs::usage_line`]).
     pub fn render(&self, elapsed: Duration, usage: String) -> BoardView {
         BoardView {
-            steps: Stage::ALL.iter().map(|&s| StepRow { label: s.label(), marker: self.step_marker(s) }).collect(),
+            steps: Stage::ALL.iter().map(|&s| StepRow { label: tr(s.label()), marker: self.step_marker(s) }).collect(),
             activity: self.activity(),
             elapsed: format_elapsed(elapsed),
             usage,
@@ -210,9 +212,9 @@ impl Board {
 }
 
 fn describe_check(c: &CheckResult) -> String {
-    let verdict = if c.passed { "passed" } else { "failed" };
-    let similarity = c.similarity.map_or_else(|| "n/a".to_owned(), |s| format!("{s:.0}%"));
-    format!("{} {}: {verdict}, similarity {similarity}", if c.passed { "✅" } else { "❌" }, c.check)
+    let similarity = c.similarity.map_or_else(|| tr("n/a"), |s| format!("{s:.0}%"));
+    let line = if c.passed { "{check}: passed, similarity {similarity}" } else { "{check}: failed, similarity {similarity}" };
+    format!("{} {}", if c.passed { "✅" } else { "❌" }, trf(line, &[("check", &c.check), ("similarity", &similarity)]))
 }
 
 fn describe_outcome(o: &Outcome) -> String {
@@ -246,7 +248,8 @@ pub struct BoardView {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StepRow {
-    pub label: &'static str,
+    /// The stage's name in the bot's language.
+    pub label: String,
     pub marker: &'static str,
 }
 

@@ -297,6 +297,7 @@ never printed or logged. Keep the file private (`chmod 600`) and out of git.
 | `MIRROR_APP_PROJECTS` | no | `1` to mirror projects the craft desktop app registers when it creates them (see [Projects made in the desktop app](#projects-made-in-the-desktop-app)). Default off. |
 | `MIRROR_REGISTER_DIR` | no | Where craft writes the registrations (`CRAFT_DISCORD_REGISTER`). Default `PORTS_ROOT/.bot/register`. |
 | `MIRROR_POLL_SECS` | no | How often, in seconds (1 to 3600), the register folder and the mirrored projects are looked at. Default 5. |
+| `BOT_LANGUAGE` | no | The language the bot posts in, a code from the desktop app's language list, such as `vi`. Default English. The bot uses the app's catalogs (`crates/i18n/catalogs/`) plus its own strings in `apps/craft-anything-discord/i18n/<code>.tsv` (Vietnamese so far); any message a catalog lacks, and a code with no catalog, is English. Slash command names, channel names and the Log thread's name stay English. |
 
 The three `PLANE_*` keys go together: with none of them Plane is off, and with only some the bot
 stops and names the missing one. Without `GITHUB_OWNER` no repo is made.

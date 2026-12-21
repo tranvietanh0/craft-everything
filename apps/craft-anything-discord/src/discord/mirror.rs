@@ -28,6 +28,7 @@ use craft_anything_discord::screens::UPLOAD_LIMIT;
 use craft_anything_discord::slug;
 use craft_anything_discord::state::PortState;
 use craft_anything_discord::text::clip;
+use craft_anything_i18n::{tr, trf};
 use serenity::all::{ChannelId, ChannelType, CreateChannel, CreateMessage, CreateThread, GuildId, Http};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -166,11 +167,9 @@ async fn open_channel(http: &Arc<Http>, bot: &Arc<Bot>, reg: &Registration, fold
 
 fn intro_text(reg: &Registration, folder: &Path) -> String {
     let target = if reg.target.is_empty() { reg.kind.clone() } else { format!("{} · {}", reg.kind, reg.target) };
-    format!(
-        "📱 **{}** {FROM_APP}: a project made in the craft desktop app, mirrored here.\nFolder: `{}`\nTarget: {target}\n\
-         It is built, stopped and resumed in the app. Here the board, feature progress and tester cards follow it; /status and /note work.",
-        reg.name,
-        folder.display()
+    trf(
+        "📱 **{name}** {from}: a project made in the craft desktop app, mirrored here.\nFolder: `{folder}`\nTarget: {target}\nIt is built, stopped and resumed in the app. Here the board, feature progress and tester cards follow it; /status and /note work.",
+        &[("name", &reg.name), ("from", &tr(FROM_APP)), ("folder", &folder.display().to_string()), ("target", &target)],
     )
 }
 

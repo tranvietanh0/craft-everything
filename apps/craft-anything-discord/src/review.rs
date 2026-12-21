@@ -4,6 +4,7 @@
 //! folder reads it. Recording goes through [`FeatureRecorder`], so tests use a fake.
 
 use crate::text::clip;
+use craft_anything_i18n::trf;
 use craft_anything_platform::process::Process;
 use serde_json::{Value, json};
 use std::ffi::OsString;
@@ -58,10 +59,11 @@ impl Verdict {
     /// The Log thread line.
     pub fn log_line(&self, feature: &str, tester: &str) -> String {
         match self {
-            Verdict::Pass => format!("✅ Tester {tester} passed **{feature}**."),
+            Verdict::Pass => format!("✅ {}", trf("Tester {tester} passed **{feature}**.", &[("tester", tester), ("feature", feature)])),
             Verdict::Fail { what, steps } => {
-                let steps = steps.as_deref().map(|s| format!("\nSteps to reproduce: {s}")).unwrap_or_default();
-                format!("❌ Tester {tester} failed **{feature}**.\nWhat went wrong: {what}{steps}")
+                let steps = steps.as_deref().map(|s| format!("\n{}", trf("Steps to reproduce: {steps}", &[("steps", s)]))).unwrap_or_default();
+                let failed = trf("Tester {tester} failed **{feature}**.", &[("tester", tester), ("feature", feature)]);
+                format!("❌ {failed}\n{}{steps}", trf("What went wrong: {what}", &[("what", what)]))
             }
         }
     }
